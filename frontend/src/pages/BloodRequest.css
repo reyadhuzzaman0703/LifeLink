@@ -2,7 +2,7 @@
   position: relative;
   box-sizing: border-box;
   width: 100%;
-  height: calc(100dvh - 70px); /* উপরে Navbar থাকলে 70px বাদ দিয়ে পুরো ভিউপোর্টে ফিট থাকবে; Navbar না থাকলে 100dvh দাও */
+  height: calc(100dvh - 70px);
   min-height: 520px;
   padding: 14px 28px;
   background: #080808;

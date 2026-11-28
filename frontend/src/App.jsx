@@ -3,9 +3,19 @@ import { useEffect, useState } from "react";
 import api from "./services/api";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
-import BloodRequest from "./pages/BloodRequest";
+import Profile from "./pages/Profile";
 import "./App.css";
 
+function isProfileComplete(user) {
+  return (
+    Boolean(user?.name?.trim()) &&
+    Boolean(user?.phone?.trim()) &&
+    Boolean(user?.bloodGroup) &&
+    user?.locationPoint?.type === "Point" &&
+    Array.isArray(user?.locationPoint?.coordinates) &&
+    user.locationPoint.coordinates.length === 2
+  );
+}
 
 function App() {
   const [user, setUser] = useState(null);
@@ -66,7 +76,14 @@ function App() {
         },
       })
       .then((response) => {
-        setUser(response.data.user);
+        const authenticatedUser = response.data.user;
+
+        setUser(authenticatedUser);
+
+        localStorage.setItem(
+          "lifelink_user",
+          JSON.stringify(authenticatedUser)
+        );
       })
       .catch(() => {
         localStorage.removeItem("lifelink_token");
@@ -79,6 +96,26 @@ function App() {
 
   const handleAuthSuccess = (authenticatedUser) => {
     setUser(authenticatedUser);
+
+    localStorage.setItem(
+      "lifelink_user",
+      JSON.stringify(authenticatedUser)
+    );
+  };
+
+  const handleUserUpdate = (updatedUser) => {
+    setUser((previousUser) => ({
+      ...previousUser,
+      ...updatedUser,
+    }));
+
+    localStorage.setItem(
+      "lifelink_user",
+      JSON.stringify({
+        ...user,
+        ...updatedUser,
+      })
+    );
   };
 
   const handleLogout = () => {
@@ -132,10 +169,21 @@ function App() {
     return <Auth onAuthSuccess={handleAuthSuccess} />;
   }
 
+  if (!isProfileComplete(user)) {
+    return (
+      <Profile
+        user={user}
+        activeSection="profile"
+        onUserUpdate={handleUserUpdate}
+      />
+    );
+  }
+
   return (
     <Dashboard
       user={user}
       onLogout={handleLogout}
+      onUserUpdate={handleUserUpdate}
     />
   );
 }

@@ -5,10 +5,11 @@ import DashboardSidebar from "../components/DashboardSidebar";
 import DashboardHeader from "../components/DashboardHeader";
 import RouteMap from "../components/RouteMap";
 import BloodRequest from "./BloodRequest";
+import Profile from "./Profile";
 import "./DashboardFeed.css";
 import "../components/Dashboard.css";
 
-function Dashboard({ user, onLogout }) {
+function Dashboard({ user, onLogout, onUserUpdate }) {
   const [activeSection, setActiveSection] = useState("overview");
   const [requests, setRequests] = useState([]);
   const [requestsLoading, setRequestsLoading] = useState(true);
@@ -271,6 +272,14 @@ function Dashboard({ user, onLogout }) {
           <BloodRequest
             user={user}
             onBack={() => setActiveSection("overview")}
+          />
+        ) : activeSection === "profile" ||
+          activeSection === "donations" ||
+          activeSection === "request-history" ? (
+          <Profile
+            user={user}
+            activeSection={activeSection}
+            onUserUpdate={onUserUpdate}
           />
         ) : activeSection === "donor-notifications" ? (
           <div className="feed-page">
