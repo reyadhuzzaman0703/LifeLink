@@ -511,123 +511,24 @@
 }
 
 /* ========================================
-   LifeLink - Full Screen Ambulance Border
-======================================== */
-
-.dashboard-layout {
-  position: relative;
-  isolation: isolate;
-  min-height: 100vh;
-}
-
-/* First running red light */
-
-.dashboard-layout::before {
-  content: "";
-  position: fixed;
-  inset: 7px;
-  z-index: 9999;
-  border-radius: 22px;
-  padding: 2px;
-  pointer-events: none;
-
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    transparent 275deg,
-    #991b1b 300deg,
-    #dc2626 325deg,
-    #ff3333 342deg,
-    #ffffff 350deg,
-    #ff1a1a 358deg,
-    transparent 360deg
-  );
-
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-
-  animation: lifelink-screen-light 4s linear infinite;
-
-  filter: drop-shadow(0 0 5px #dc2626);
-}
-
-/* Second chasing red light */
-
-.dashboard-layout::after {
-  content: "";
-  position: fixed;
-  inset: 7px;
-  z-index: 9999;
-  border-radius: 22px;
-  padding: 2px;
-  pointer-events: none;
-
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    transparent 310deg,
-    #7f1d1d 320deg,
-    #dc2626 335deg,
-    #ff4d4d 348deg,
-    #ffffff 355deg,
-    #ff1a1a 359deg,
-    transparent 360deg
-  );
-
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-
-  animation: lifelink-screen-light 2.5s linear infinite;
-
-  filter:
-    drop-shadow(0 0 5px #ff1a1a)
-    drop-shadow(0 0 10px rgba(255, 0, 0, 0.4));
-}
-
-/* Continuous movement around the screen */
-
-@keyframes lifelink-screen-light {
-  from {
-    transform: rotate(0deg);
-  }
-
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* ========================================
    LifeLink - Red Light Running on Screen Border
 ======================================== */
 
-/* Animated gradient angle */
 @property --lifelink-border-angle {
   syntax: "<angle>";
   initial-value: 0deg;
   inherits: false;
 }
 
-/* Thin dark-red base border */
+/* Keep the border animation; remove the extra screen-wide rotating streak */
+
 .dashboard-layout {
   position: relative;
   min-height: 100vh;
 }
 
-/* First red light */
+/* Single red light on the border */
+
 .dashboard-layout::before {
   content: "";
   position: fixed;
@@ -664,10 +565,118 @@
   filter: drop-shadow(0 0 5px #dc2626);
 }
 
-
-/* Gradient moves; border itself stays in place */
 @keyframes lifelink-border-run {
   to {
     --lifelink-border-angle: 360deg;
+  }
+}
+/* LifeLink - Soft Red Cloth Sweep Background */
+
+.dashboard-layout {
+  background-color: #080808;
+  background-image:
+    radial-gradient(
+      ellipse 55% 45% at 15% 45%,
+      rgba(110, 0, 25, 0.28),
+      transparent 75%
+    ),
+    radial-gradient(
+      ellipse 60% 50% at 50% 50%,
+      rgba(180, 0, 35, 0.24),
+      transparent 75%
+    ),
+    radial-gradient(
+      ellipse 55% 45% at 85% 55%,
+      rgba(100, 0, 20, 0.25),
+      transparent 75%
+    );
+
+  background-size: 180% 160%;
+  background-position: 0% 50%;
+  animation: lifelink-dashboard-cloth 18s ease-in-out infinite alternate;
+}
+
+@keyframes lifelink-dashboard-cloth {
+  0% {
+    background-position: 0% 45%;
+  }
+
+  50% {
+    background-position: 50% 55%;
+  }
+
+  100% {
+    background-position: 100% 45%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-layout {
+    animation: none;
+  }
+}
+
+/* LifeLink - Dashboard Red Cloth Sweep */
+
+.dashboard-layout {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #080808;
+}
+
+.dashboard-layout::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  width: 180%;
+  height: 180%;
+  top: -40%;
+  left: -40%;
+
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgba(120, 0, 20, 0.12) 40%,
+    rgba(190, 0, 40, 0.65) 47%,
+    rgba(255, 20, 55, 0.8) 50%,
+    rgba(150, 0, 30, 0.45) 55%,
+    rgba(90, 0, 15, 0.12) 62%,
+    transparent 72%
+  );
+
+  filter: blur(22px);
+  animation: dashboardRedClothSweep 10s linear infinite;
+}
+
+.dashboard-layout > * {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes dashboardRedClothSweep {
+  0% {
+    transform: translate(-65%, -65%);
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 1;
+  }
+
+  90% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(65%, 65%);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-layout::after {
+    animation: none;
   }
 }
