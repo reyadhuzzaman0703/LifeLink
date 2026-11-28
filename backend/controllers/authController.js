@@ -173,7 +173,6 @@ export const login = async (req, res) => {
   }
 };
 
-
 export const getMe = async (req, res) => {
   return res.status(200).json({
     success: true,
@@ -184,6 +183,7 @@ export const getMe = async (req, res) => {
       phone: req.user.phone,
       bloodGroup: req.user.bloodGroup,
       location: req.user.location,
+      locationPoint: req.user.locationPoint,
       isAvailable: req.user.isAvailable,
       donationCount: req.user.donationCount,
       lastDonationDate: req.user.lastDonationDate,
@@ -191,6 +191,7 @@ export const getMe = async (req, res) => {
     },
   });
 };
+
 
 
 export const changePassword = async (req, res) => {
