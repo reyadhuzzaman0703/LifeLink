@@ -1,387 +1,140 @@
+import React, { useState } from 'react';
 
-import React, { useState } from "react";
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'];
 
-const BLOOD_GROUPS = [
-  "A+", "A-", "B+", "B-",
-  "O+", "O-", "AB+", "AB-"
-];
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+// ডিফল্টভাবে ২ ঘণ্টা পরের সময় (datetime-local ইনপুট ফরম্যাটে)
+const getDefaultNeededAt = () => {
+  const future = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  const offset = future.getTimezoneOffset() * 60000;
+  return new Date(future.getTime() - offset).toISOString().slice(0, 16);
+};
 
 export default function CreateRequest({ onAddRequest, currentUser }) {
-  const isAdmin = currentUser?.role === "admin";
-
   const [formData, setFormData] = useState({
-    bloodGroup: "O+",
-    hospital: "",
-    location:
-      currentUser?.location ||
-      currentUser?.cityCountry ||
-      "",
+    patientName: '',
+    bloodGroup: 'O+',
+    hospital: '',
+    location: currentUser?.location || '',
     units: 1,
-    neededAt: "",
-    reason: "",
-    urgency: "normal"
+    urgency: 'emergency', // ব্যাকএন্ড enum: 'emergency' | 'normal'
+    neededAt: getDefaultNeededAt(),
+    contactPhone: currentUser?.phone || '',
+    reason: '',
   });
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value
-    }));
-  };
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
 
-    setError("");
-    setSuccess("");
+    const trimmedPatient = formData.patientName.trim();
+    const trimmedHospital = formData.hospital.trim();
+    const trimmedLocation = formData.location.trim();
+    const trimmedPhone = formData.contactPhone.trim();
 
-    if (
-      !formData.hospital.trim() ||
-      !formData.location.trim() ||
-      !formData.neededAt ||
-      !formData.reason.trim()
-    ) {
-      setError("Please fill in all required fields.");
+    if (!trimmedPatient || !trimmedHospital || !trimmedLocation) {
+      setError('Please fill in Patient Name, Hospital, and City/Area.');
       return;
     }
 
-    if (Number(formData.units) < 1 || Number(formData.units) > 20) {
-      setError("Units must be between 1 and 20.");
+    const neededDate = new Date(formData.neededAt);
+    if (Number.isNaN(neededDate.getTime()) || neededDate <= new Date()) {
+      setError('Please select a valid future date and time when blood is needed.');
       return;
     }
 
-    if (new Date(formData.neededAt) <= new Date()) {
-      setError("Needed date and time must be in the future.");
-      return;
-    }
+    const units = Math.min(10, Math.max(1, Number(formData.units) || 1));
 
-    const token = localStorage.getItem("lifelink_token");
+    // ব্যাকএন্ড BloodRequest মডেলের সাথে সামঞ্জস্যপূর্ণ reason ও payload
+    const formattedReason = formData.reason.trim()
+      ? `Patient: ${trimmedPatient} — ${formData.reason.trim()}`
+      : `Patient: ${trimmedPatient}`;
 
-    if (!token) {
-      setError("Please login first.");
-      return;
-    }
-
-    const requestData = {
+    const payload = {
       bloodGroup: formData.bloodGroup,
-      units: Number(formData.units),
-      hospital: formData.hospital.trim(),
-      location: formData.location.trim(),
-      neededAt: new Date(formData.neededAt).toISOString(),
-      reason: formData.reason.trim(),
-      urgency: formData.urgency
+      units,
+      hospital: trimmedHospital,
+      location: trimmedLocation,
+      urgency: formData.urgency, // 'emergency' | 'normal'
+      neededAt: neededDate.toISOString(),
+      reason: formattedReason.slice(0, 300),
+      ...(trimmedPhone && { contactPhone: trimmedPhone }),
     };
 
-    try {
-      setLoading(true);
+    setLoading(true);
 
-      const response = await fetch(
-        `${API_BASE_URL}/blood-requests`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify(requestData)
-        }
-      );
+    try {
+      const token = localStorage.getItem('lifelink_token');
+      const response = await fetch(`${API_BASE_URL}/blood-requests`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token && { Authorization: `Bearer ${token}` }),
+        },
+        body: JSON.stringify(payload),
+      });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data.message || "Failed to create blood request."
-        );
+        throw new Error(data.message || 'Failed to create blood request.');
       }
 
-      setSuccess(
-        data.message || "Blood request created successfully!"
-      );
-
-      if (onAddRequest) {
-        onAddRequest(data.request);
-      }
-
-      setFormData({
-        bloodGroup: "O+",
-        hospital: "",
-        location:
-          currentUser?.location ||
-          currentUser?.cityCountry ||
-          "",
-        units: 1,
-        neededAt: "",
-        reason: "",
-        urgency: "normal"
-      });
-
+      const createdRequest = data.bloodRequest || data.request || data;
+      onAddRequest?.(createdRequest);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Unable to broadcast blood request.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="cr-card">
-      <style>{`
-        .cr-card {
-          background: #131C2A;
-          border: 1px solid #1E293B;
-          border-radius: 16px;
-          padding: 24px 28px;
-          max-width: 620px;
-          margin: 0 auto;
-          color: #F1F5F9;
-          box-shadow: 0 12px 32px rgba(0,0,0,0.45);
-          font-family: -apple-system, BlinkMacSystemFont,
-            'Segoe UI', Roboto, sans-serif;
-          box-sizing: border-box;
-        }
-
-        .cr-header {
-          border-bottom: 1px solid #1E293B;
-          padding-bottom: 14px;
-          margin-bottom: 18px;
-        }
-
-        .cr-title {
-          margin: 0;
-          font-size: 20px;
-          font-weight: 800;
-          color: #FFFFFF;
-        }
-
-        .cr-sub {
-          margin: 4px 0 0;
-          font-size: 12.5px;
-          color: #94A3B8;
-        }
-
-        .cr-form {
-          display: flex;
-          flex-direction: column;
-          gap: 15px;
-        }
-
-        .cr-grid-2 {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 14px;
-        }
-
-        @media (max-width: 600px) {
-          .cr-grid-2 {
-            grid-template-columns: 1fr;
-          }
-        }
-
-        .cr-label {
-          display: block;
-          font-size: 12.5px;
-          font-weight: 700;
-          color: #CBD5E1;
-          margin-bottom: 6px;
-        }
-
-        .cr-input {
-          width: 100%;
-          background: #0B111A;
-          border: 1px solid #263348;
-          border-radius: 10px;
-          padding: 10px 13px;
-          color: #F8FAFC;
-          font-size: 13.5px;
-          outline: none;
-          box-sizing: border-box;
-          transition: border-color 0.2s ease,
-            box-shadow 0.2s ease;
-        }
-
-        .cr-input:focus {
-          border-color: #F43F5E;
-          box-shadow: 0 0 0 3px rgba(244,63,94,0.15);
-        }
-
-        .cr-input::placeholder {
-          color: #64748B;
-        }
-
-        .cr-bg-grid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 8px;
-        }
-
-        .cr-bg-btn {
-          background: #0B111A;
-          color: #CBD5E1;
-          border: 1px solid #263348;
-          border-radius: 9px;
-          padding: 8px 0;
-          font-size: 13px;
-          font-weight: 700;
-          cursor: pointer;
-          transition: all 0.15s ease;
-        }
-
-        .cr-bg-btn:hover {
-          border-color: #F43F5E;
-          color: #FFFFFF;
-        }
-
-        .cr-bg-btn.selected {
-          background: linear-gradient(135deg,#F43F5E,#BE123C);
-          color: #FFFFFF;
-          border-color: #F43F5E;
-          box-shadow: 0 0 12px rgba(244,63,94,0.45);
-        }
-
-        .cr-urgency-grid {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 10px;
-        }
-
-        @media (max-width: 540px) {
-          .cr-urgency-grid {
-            grid-template-columns: 1fr;
-          }
-        }
-
-        .cr-urgency-card {
-          background: #0B111A;
-          border: 1px solid #263348;
-          border-radius: 12px;
-          padding: 12px;
-          text-align: left;
-          cursor: pointer;
-          transition: all 0.18s ease;
-          display: flex;
-          flex-direction: column;
-          gap: 4px;
-        }
-
-        .cr-urgency-card:hover {
-          background: #101826;
-        }
-
-        .cr-urgency-card.active-emergency {
-          background: rgba(225,29,72,0.14);
-          border-color: #F43F5E;
-          box-shadow: 0 0 14px rgba(244,63,94,0.22);
-        }
-
-        .cr-urgency-card.active-normal {
-          background: rgba(245,158,11,0.13);
-          border-color: #F59E0B;
-          box-shadow: 0 0 14px rgba(245,158,11,0.2);
-        }
-
-        .cr-u-title {
-          font-size: 13px;
-          font-weight: 700;
-          color: #FFFFFF;
-        }
-
-        .cr-u-desc {
-          font-size: 11px;
-          color: #94A3B8;
-        }
-
-        .cr-submit-btn {
-          background: linear-gradient(135deg,#F43F5E,#BE123C);
-          color: #FFFFFF;
-          border: none;
-          padding: 12px 18px;
-          border-radius: 999px;
-          font-weight: 700;
-          font-size: 14.5px;
-          cursor: pointer;
-          margin-top: 6px;
-          box-shadow: 0 4px 18px rgba(225,29,72,0.45);
-          transition: transform 0.15s ease;
-        }
-
-        .cr-submit-btn:hover {
-          transform: translateY(-1px);
-        }
-
-        .cr-submit-btn:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-        }
-
-        .cr-message {
-          padding: 10px 12px;
-          border-radius: 8px;
-          font-size: 13px;
-        }
-
-        .cr-error {
-          background: rgba(239,68,68,0.12);
-          color: #FCA5A5;
-        }
-
-        .cr-success {
-          background: rgba(34,197,94,0.12);
-          color: #86EFAC;
-        }
-      `}</style>
-
-      <div className="cr-header">
-        <h2 className="cr-title">
-          🩸 Post New Blood Request
-        </h2>
-
-        <p className="cr-sub">
-          Fill in the details to broadcast your blood request.
+    <div className="dark-card create-req-card">
+      <div className="create-req-header">
+        <h2 className="create-req-title">🩸 Post Emergency Blood Request</h2>
+        <p className="create-req-subtitle">
+          Fill in patient details to alert nearby matching donors immediately
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="cr-form">
+      {!currentUser?.locationPoint?.coordinates?.length && (
+        <div
+          style={{
+            background: 'rgba(245, 158, 11, 0.15)',
+            border: '1px solid rgba(245, 158, 11, 0.4)',
+            color: '#fbbf24',
+            padding: '10px 14px',
+            borderRadius: '8px',
+            fontSize: '13px',
+            marginBottom: '14px',
+          }}
+        >
+          ⚠️ Tip: Make sure your GPS location is saved in the sidebar map so our radius matcher
+          can find nearby donors automatically.
+        </div>
+      )}
 
-        {error && (
-          <div className="cr-message cr-error">
-            {error}
-          </div>
-        )}
+      {error && (
+        <div className="auth-error" style={{ marginBottom: '14px' }}>
+          ⚠️ {error}
+        </div>
+      )}
 
-        {success && (
-          <div className="cr-message cr-success">
-            {success}
-          </div>
-        )}
-
+      <form onSubmit={handleSubmit} className="create-req-form">
         <div>
-          <label className="cr-label">
-            Blood Group *
-          </label>
-
-          <div className="cr-bg-grid">
+          <label className="form-label">Select Required Blood Group *</label>
+          <div className="bg-selector-grid">
             {BLOOD_GROUPS.map((bg) => (
               <button
                 key={bg}
                 type="button"
-                onClick={() =>
-                  setFormData({
-                    ...formData,
-                    bloodGroup: bg
-                  })
-                }
-                className={`cr-bg-btn ${
-                  formData.bloodGroup === bg ? "selected" : ""
-                }`}
+                disabled={loading}
+                onClick={() => setFormData({ ...formData, bloodGroup: bg })}
+                className={`bg-select-btn ${formData.bloodGroup === bg ? 'active' : ''}`}
               >
                 {bg}
               </button>
@@ -389,168 +142,114 @@ export default function CreateRequest({ onAddRequest, currentUser }) {
           </div>
         </div>
 
-        <div className="cr-grid-2">
+        <div className="grid-2">
           <div>
-            <label className="cr-label">
-              Required Units *
-            </label>
-
+            <label className="form-label">Patient Full Name *</label>
             <input
+              className="dark-input"
+              type="text"
+              required
+              placeholder="Enter patient's full name"
+              value={formData.patientName}
+              onChange={(e) => setFormData({ ...formData, patientName: e.target.value })}
+            />
+          </div>
+
+          <div>
+            <label className="form-label">Required Units / Bags *</label>
+            <input
+              className="dark-input"
               type="number"
-              name="units"
               min="1"
-              max="20"
+              max="10"
               required
               value={formData.units}
-              onChange={handleChange}
-              className="cr-input"
+              onChange={(e) => setFormData({ ...formData, units: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="form-label">Hospital Name & Ward *</label>
+          <input
+            className="dark-input"
+            type="text"
+            required
+            placeholder="e.g., Mymensingh Medical College Hospital, Ward-4"
+            value={formData.hospital}
+            onChange={(e) => setFormData({ ...formData, hospital: e.target.value })}
+          />
+        </div>
+
+        <div className="grid-2">
+          <div>
+            <label className="form-label">City / Area *</label>
+            <input
+              className="dark-input"
+              type="text"
+              required
+              placeholder="e.g., Mymensingh, Bangladesh"
+              value={formData.location}
+              onChange={(e) => setFormData({ ...formData, location: e.target.value })}
             />
           </div>
 
           <div>
-            <label className="cr-label">
-              Needed Date & Time *
-            </label>
-
+            <label className="form-label">Attendant Contact Number</label>
             <input
+              className="dark-input"
+              type="tel"
+              placeholder="017XXXXXXXX"
+              value={formData.contactPhone}
+              onChange={(e) => setFormData({ ...formData, contactPhone: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <div className="grid-2">
+          <div>
+            <label className="form-label">Urgency Level *</label>
+            <select
+              className="dark-select"
+              value={formData.urgency}
+              onChange={(e) => setFormData({ ...formData, urgency: e.target.value })}
+            >
+              <option value="emergency">🚨 Emergency (5-min Radius Expansion)</option>
+              <option value="normal">📅 Normal / Scheduled (1-hr Expansion)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="form-label">Blood Needed By (Date & Time) *</label>
+            <input
+              className="dark-input"
               type="datetime-local"
-              name="neededAt"
               required
               value={formData.neededAt}
-              onChange={handleChange}
-              min={
-                new Date(
-                  Date.now() -
-                  new Date().getTimezoneOffset() * 60000
-                ).toISOString().slice(0, 16)
-              }
-              className="cr-input"
+              onChange={(e) => setFormData({ ...formData, neededAt: e.target.value })}
             />
           </div>
         </div>
 
         <div>
-          <label className="cr-label">
-            Hospital Name & Ward *
-          </label>
-
+          <label className="form-label">Medical Reason / Notes (Optional)</label>
           <input
+            className="dark-input"
             type="text"
-            name="hospital"
-            required
-            placeholder="e.g. Dhaka Medical College Hospital, Ward-4"
-            value={formData.hospital}
-            onChange={handleChange}
-            className="cr-input"
-          />
-        </div>
-
-        <div>
-          <label className="cr-label">
-            City / Location *
-          </label>
-
-          <input
-            type="text"
-            name="location"
-            required
-            placeholder="e.g. Dhaka, Bangladesh"
-            value={formData.location}
-            onChange={handleChange}
-            className="cr-input"
-          />
-        </div>
-
-        <div>
-          <label className="cr-label">
-            Reason / Patient Details *
-          </label>
-
-          <textarea
-            name="reason"
-            required
-            rows="3"
-            placeholder="Explain why blood is needed..."
+            maxLength={220}
+            placeholder="e.g., Emergency surgery, Thalassemia transfusion, Accident"
             value={formData.reason}
-            onChange={handleChange}
-            className="cr-input"
+            onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
           />
-        </div>
-
-        <div>
-          <label className="cr-label">
-            When is Blood Needed? *
-          </label>
-
-          <div className="cr-urgency-grid">
-
-            <button
-              type="button"
-              onClick={() =>
-                setFormData({
-                  ...formData,
-                  urgency: "normal"
-                })
-              }
-              className={`cr-urgency-card ${
-                formData.urgency === "normal"
-                  ? "active-normal"
-                  : ""
-              }`}
-            >
-              <span
-                className="cr-u-title"
-                style={{ color: "#FCD34D" }}
-              >
-                📅 Normal Request
-              </span>
-
-              <span className="cr-u-desc">
-                For planned blood requirements
-              </span>
-            </button>
-
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() =>
-                  setFormData({
-                    ...formData,
-                    urgency: "emergency"
-                  })
-                }
-                className={`cr-urgency-card ${
-                  formData.urgency === "emergency"
-                    ? "active-emergency"
-                    : ""
-                }`}
-              >
-                <span
-                  className="cr-u-title"
-                  style={{ color: "#FDA4AF" }}
-                >
-                  🚨 Emergency Request
-                </span>
-
-                <span className="cr-u-desc">
-                  Immediate critical requirement
-                </span>
-              </button>
-            )}
-
-          </div>
         </div>
 
         <button
           type="submit"
-          className="cr-submit-btn"
           disabled={loading}
+          className="btn btn-crimson create-req-submit"
         >
-          {loading
-            ? "Publishing..."
-            : "🩸 Publish Blood Request"}
+          {loading ? '📡 Broadcasting & Matching Donors...' : '🚨 Broadcast Blood Request Now'}
         </button>
-
       </form>
     </div>
   );

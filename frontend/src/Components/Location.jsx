@@ -1,419 +1,299 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 
-export default function Location({ currentLocation, onLocationUpdate }) {
-  const [cityCountry, setCityCountry] = useState(currentLocation || 'Dhaka, Bangladesh');
-  const [coords, setCoords] = useState({ latitude: 23.8103, longitude: 90.4125 });
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+const BLOOD_COMPATIBILITY = {
+  'O-': { donateTo: 'All Groups (Universal Donor)', receiveFrom: 'O-' },
+  'O+': { donateTo: 'O+, A+, B+, AB+', receiveFrom: 'O+, O-' },
+  'A-': { donateTo: 'A+, A-, AB+, AB-', receiveFrom: 'A-, O-' },
+  'A+': { donateTo: 'A+, AB+', receiveFrom: 'A+, A-, O+, O-' },
+  'B-': { donateTo: 'B+, B-, AB+, AB-', receiveFrom: 'B-, O-' },
+  'B+': { donateTo: 'B+, AB+', receiveFrom: 'B+, B-, O+, O-' },
+  'AB-': { donateTo: 'AB+, AB-', receiveFrom: 'AB-, A-, B-, O-' },
+  'AB+': { donateTo: 'AB+ Only', receiveFrom: 'All Groups (Universal Recipient)' },
+};
+
+const DEFAULT_COORDS = { latitude: 23.8103, longitude: 90.4125 };
+
+export default function Location({ currentUser, currentLocation, onLocationUpdate }) {
+  const savedUser = (() => {
+    if (currentUser) return currentUser;
+    try {
+      return JSON.parse(localStorage.getItem('lifelink_current_user') || '{}');
+    } catch {
+      return {};
+    }
+  })();
+
+  // ব্যাকএন্ড User মডেলের locationPoint.coordinates = [longitude, latitude] থেকে কো-অর্ডিনেট নেওয়া
+  const extractCoords = (userObj) => {
+    const pointCoords = userObj?.locationPoint?.coordinates;
+    if (Array.isArray(pointCoords) && pointCoords.length === 2) {
+      return {
+        longitude: Number(pointCoords[0]),
+        latitude: Number(pointCoords[1]),
+      };
+    }
+    return DEFAULT_COORDS;
+  };
+
+  const [locationText, setLocationText] = useState(
+    currentLocation || savedUser?.location || 'Dhaka, Bangladesh'
+  );
+  const [coords, setCoords] = useState(() => extractCoords(savedUser));
   const [loading, setLoading] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [statusMsg, setStatusMsg] = useState(null);
+  const [selectedGroup, setSelectedGroup] = useState(savedUser?.bloodGroup || 'O+');
 
-  // Esc চাপলে ফুল-স্ক্রিন ম্যাপ বন্ধ হবে
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setIsFullscreen(false);
-    };
-    if (isFullscreen) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    } else {
-      document.body.style.overflow = '';
+    if (currentLocation) setLocationText(currentLocation);
+  }, [currentLocation]);
+
+  useEffect(() => {
+    if (currentUser?.locationPoint?.coordinates?.length === 2) {
+      setCoords(extractCoords(currentUser));
     }
-    return () => {
-      document.body.style.overflow = '';
-      window.removeEventListener('keydown', handleKeyDown);
+    if (currentUser?.bloodGroup) {
+      setSelectedGroup(currentUser.bloodGroup);
+    }
+  }, [currentUser]);
+
+  // ব্যাকএন্ড ডাটাবেসে location এবং GeoJSON locationPoint সেভ করার ফাংশন
+  const syncLocationWithBackend = async (formattedLocation, { latitude, longitude }) => {
+    const token = localStorage.getItem('lifelink_token');
+    const locationPoint = {
+      type: 'Point',
+      coordinates: [longitude, latitude], // GeoJSON: [lng, lat]
     };
-  }, [isFullscreen]);
+
+    const response = await fetch(`${API_BASE_URL}/users/location`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      body: JSON.stringify({
+        location: formattedLocation,
+        locationPoint,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || 'Failed to save location to server.');
+    }
+
+    // localStorage সিঙ্ক রাখা
+    const existingUser = JSON.parse(localStorage.getItem('lifelink_current_user') || '{}');
+    const updatedUser = data.user || {
+      ...existingUser,
+      location: formattedLocation,
+      locationPoint,
+    };
+    localStorage.setItem('lifelink_current_user', JSON.stringify(updatedUser));
+
+    onLocationUpdate?.({
+      location: formattedLocation,
+      locationPoint,
+      latitude,
+      longitude,
+      user: updatedUser,
+    });
+  };
 
   const handleDetectGPS = () => {
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser.');
+      setStatusMsg({ type: 'error', text: 'Geolocation is not supported by your browser.' });
       return;
     }
 
     setLoading(true);
+    setStatusMsg(null);
+
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { latitude, longitude } = pos.coords;
         setCoords({ latitude, longitude });
 
+        let formatted = locationText;
         try {
           const geoRes = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`
+            `https://nominatim.openstreetmap.org/reverse?format=json&accept-language=en&lat=${latitude}&lon=${longitude}`
           );
           const geoData = await geoRes.json();
           const city =
             geoData.address?.city ||
             geoData.address?.town ||
+            geoData.address?.suburb ||
             geoData.address?.state ||
             'Dhaka';
           const country = geoData.address?.country || 'Bangladesh';
-          const formatted = `${city}, ${country}`;
-
-          setCityCountry(formatted);
-          if (onLocationUpdate) onLocationUpdate({ cityCountry: formatted, latitude, longitude });
+          formatted = `${city}, ${country}`;
+          setLocationText(formatted);
         } catch {
-          if (onLocationUpdate) onLocationUpdate({ cityCountry, latitude, longitude });
+          // Reverse geocoding ফেইল করলে আগের টেক্সট রেখেই কো-অর্ডিনেট সেভ করবে
+        }
+
+        try {
+          await syncLocationWithBackend(formatted, { latitude, longitude });
+          setStatusMsg({ type: 'success', text: `GPS & Server updated: ${formatted}` });
+        } catch (err) {
+          setStatusMsg({ type: 'error', text: err.message || 'GPS found, but server sync failed.' });
         } finally {
           setLoading(false);
         }
       },
       () => {
         setLoading(false);
-        alert('Unable to access GPS location.');
-      }
+        setStatusMsg({ type: 'error', text: 'Unable to access GPS location.' });
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
     );
   };
 
   const handleManualSave = async (e) => {
     e.preventDefault();
-    if (!cityCountry.trim()) return;
+    const trimmed = locationText.trim();
+    if (!trimmed) return;
+
     setSearching(true);
+    setStatusMsg(null);
+
+    let targetCoords = coords;
+    let mapFound = false;
 
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(cityCountry)}`
+        `https://nominatim.openstreetmap.org/search?format=json&accept-language=en&limit=1&q=${encodeURIComponent(trimmed)}`
       );
       const data = await res.json();
 
       if (data && data.length > 0) {
-        const newCoords = {
+        targetCoords = {
           latitude: parseFloat(data[0].lat),
           longitude: parseFloat(data[0].lon),
         };
-        setCoords(newCoords);
-        if (onLocationUpdate) onLocationUpdate({ cityCountry, ...newCoords });
-      } else {
-        if (onLocationUpdate) onLocationUpdate({ cityCountry, ...coords });
+        setCoords(targetCoords);
+        mapFound = true;
       }
     } catch {
-      if (onLocationUpdate) onLocationUpdate({ cityCountry, ...coords });
+      // Geocoding অফলাইন থাকলে বর্তমান কো-অর্ডিনেট ব্যবহার করবে
+    }
+
+    try {
+      await syncLocationWithBackend(trimmed, targetCoords);
+      setStatusMsg({
+        type: mapFound ? 'success' : 'warn',
+        text: mapFound
+          ? `Location & map pin saved: ${trimmed}`
+          : 'Location saved, exact map pin not found.',
+      });
+    } catch (err) {
+      setStatusMsg({ type: 'error', text: err.message || 'Failed to save location.' });
     } finally {
       setSearching(false);
     }
   };
 
-  const getMapUrl = (zoomDelta = 0.03) =>
-    `https://www.openstreetmap.org/export/embed.html?bbox=${coords.longitude - zoomDelta}%2C${coords.latitude - zoomDelta}%2C${coords.longitude + zoomDelta}%2C${coords.latitude + zoomDelta}&layer=mapnik&marker=${coords.latitude}%2C${coords.longitude}`;
+  const compatInfo = BLOOD_COMPATIBILITY[selectedGroup] || BLOOD_COMPATIBILITY['O+'];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      {/* 1. Live Donor & Hospital Map Card */}
-      <div
-        style={{
-          backgroundColor: '#131C2A',
-          padding: '14px',
-          borderRadius: '16px',
-          border: '1px solid #263348',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '10px',
-            gap: '8px',
-          }}
-        >
-          <h3 style={{ color: '#FFFFFF', margin: 0, fontSize: '14.5px', fontWeight: 700 }}>
-            📍 Live Donor & Hospital Map
-          </h3>
-
-          <button
-            type="button"
-            onClick={() => setIsFullscreen(true)}
-            style={{
-              fontSize: '11px',
-              backgroundColor: '#E11D48',
-              color: '#FFFFFF',
-              border: 'none',
-              padding: '4px 10px',
-              borderRadius: '999px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              boxShadow: '0 0 10px rgba(225, 29, 72, 0.45)',
-            }}
-          >
-            ⛶ Full Screen
-          </button>
+    <div className="sidebar-stack">
+      {/* 1. Bright White City Map Widget */}
+      <div className="white-map-card">
+        <div className="white-map-header">
+          <h3 className="white-map-title">📍 Live City & Hospital Map</h3>
+          <span className="live-gps-badge">Live GPS</span>
         </div>
 
-        {/* Clickable Map Preview */}
-        <div
-          onClick={() => setIsFullscreen(true)}
-          title="Click to open Full Screen Map"
-          style={{
-            position: 'relative',
-            borderRadius: '10px',
-            overflow: 'hidden',
-            border: '1px solid #2D3B52',
-            marginBottom: '10px',
-            cursor: 'pointer',
-          }}
-        >
-          <iframe
-            key={`mini-map-${coords.latitude}-${coords.longitude}`}
-            title="Live Location Map"
-            width="100%"
-            height="220"
-            style={{ border: 'none', display: 'block', pointerEvents: 'none' }}
-            src={getMapUrl(0.03)}
-          />
-          <div
-            style={{
-              position: 'absolute',
-              bottom: '8px',
-              right: '8px',
-              backgroundColor: 'rgba(11, 17, 26, 0.88)',
-              color: '#F8FAFC',
-              border: '1px solid rgba(244, 63, 94, 0.5)',
-              fontSize: '11px',
-              fontWeight: 700,
-              padding: '4px 10px',
-              borderRadius: '999px',
-            }}
-          >
-            ⛶ Tap for Full Screen
-          </div>
-        </div>
+        <iframe
+          className="map-iframe"
+          title="Live Location Map"
+          src={`https://www.openstreetmap.org/export/embed.html?bbox=${coords.longitude - 0.03}%2C${coords.latitude - 0.03}%2C${coords.longitude + 0.03}%2C${coords.latitude + 0.03}&layer=mapnik&marker=${coords.latitude}%2C${coords.longitude}`}
+        />
 
-        <form
-          onSubmit={handleManualSave}
-          style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
-        >
+        <form onSubmit={handleManualSave}>
           <input
+            className="white-map-input"
             type="text"
-            value={cityCountry}
-            onChange={(e) => setCityCountry(e.target.value)}
+            value={locationText}
+            onChange={(e) => setLocationText(e.target.value)}
             placeholder="Enter city (e.g., Mymensingh, Dhaka)"
-            style={{
-              width: '100%',
-              padding: '8px 11px',
-              borderRadius: '8px',
-              border: '1px solid #2D3B52',
-              backgroundColor: '#0B111A',
-              color: '#F1F5F9',
-              fontSize: '12.5px',
-              boxSizing: 'border-box',
-              outline: 'none',
-            }}
           />
 
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div className="map-btn-row">
             <button
               type="submit"
-              disabled={searching}
-              style={{
-                flex: 1,
-                backgroundColor: '#2563EB',
-                color: '#FFFFFF',
-                border: 'none',
-                padding: '8px 10px',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                fontWeight: 700,
-                fontSize: '12px',
-              }}
+              disabled={searching || loading}
+              className="btn btn-blue map-action-btn"
             >
-              {searching ? '🔍 Finding...' : 'Save Location'}
+              {searching ? '🔍 Saving...' : 'Save Location'}
             </button>
             <button
               type="button"
               onClick={handleDetectGPS}
-              disabled={loading}
-              style={{
-                flex: 1,
-                backgroundColor: '#10B981',
-                color: '#FFFFFF',
-                border: 'none',
-                padding: '8px 10px',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                fontWeight: 700,
-                fontSize: '12px',
-              }}
+              disabled={loading || searching}
+              className="btn btn-emerald map-action-btn"
             >
               {loading ? '📡 Locating...' : '🎯 Use GPS'}
             </button>
           </div>
+
+          {statusMsg && (
+            <div className={`map-status-msg ${statusMsg.type}`}>{statusMsg.text}</div>
+          )}
         </form>
       </div>
 
-      {/* 2. Emergency Helplines */}
-      <div
-        style={{
-          backgroundColor: '#131C2A',
-          padding: '14px 16px',
-          borderRadius: '16px',
-          border: '1px solid #1E293B',
-        }}
-      >
-        <h4 style={{ margin: '0 0 10px 0', color: '#FFFFFF', fontSize: '13.5px', fontWeight: 700 }}>
-          🚑 Emergency Blood Helplines
-        </h4>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', fontSize: '12px', color: '#CBD5E1' }}>
-          <div style={helplineRowStyle}>
-            <span>🚨 National Emergency</span>
-            <strong style={{ color: '#FB7185' }}>999</strong>
+      {/* 2. Blood Compatibility Matrix Card */}
+      <div className="dark-card">
+        <h4 className="widget-heading">🩸 Blood Compatibility Matrix</h4>
+
+        <div className="compat-grid-btns">
+          {Object.keys(BLOOD_COMPATIBILITY).map((bg) => (
+            <button
+              key={bg}
+              type="button"
+              onClick={() => setSelectedGroup(bg)}
+              className={`compat-btn ${selectedGroup === bg ? 'active' : ''}`}
+            >
+              {bg}
+            </button>
+          ))}
+        </div>
+
+        <div className="compat-result-box">
+          <div>
+            <span className="compat-donate-label">✅ Can Donate To: </span>
+            <span className="compat-value">{compatInfo.donateTo}</span>
           </div>
-          <div style={helplineRowStyle}>
-            <span>🏥 Red Crescent Blood Bank</span>
-            <strong style={{ color: '#F8FAFC' }}>01811-458537</strong>
-          </div>
-          <div style={helplineRowStyle}>
-            <span>🩸 Quantum Blood Lab</span>
-            <strong style={{ color: '#F8FAFC' }}>01714-010869</strong>
+          <div>
+            <span className="compat-receive-label">💉 Can Receive From: </span>
+            <span className="compat-value">{compatInfo.receiveFrom}</span>
           </div>
         </div>
       </div>
 
-      {/* 3. Full-Screen Map Modal (100% Full Viewport Width & Height) */}
-      {isFullscreen &&
-        createPortal(
-          <div
-            style={{
-              position: 'fixed',
-              inset: 0,
-              zIndex: 999999,
-              backgroundColor: '#070B12',
-              display: 'flex',
-              flexDirection: 'column',
-              width: '100vw',
-              height: '100vh',
-              overflow: 'hidden',
-            }}
-          >
-            {/* Fullscreen Top Control Bar */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '12px',
-                padding: '12px 20px',
-                backgroundColor: '#0F1724',
-                borderBottom: '1px solid #1E293B',
-                flexShrink: 0,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '20px' }}>🗺️</span>
-                <div>
-                  <h2 style={{ margin: 0, fontSize: '16px', color: '#FFFFFF' }}>
-                    Live GPS Donor & Hospital Map — {cityCountry}
-                  </h2>
-                  <span style={{ fontSize: '11.5px', color: '#94A3B8' }}>
-                    Drag, zoom & explore nearby hospitals (Press Esc to exit)
-                  </span>
-                </div>
-              </div>
-
-              {/* Search & GPS controls inside Full Screen */}
-              <form
-                onSubmit={handleManualSave}
-                style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
-              >
-                <input
-                  type="text"
-                  value={cityCountry}
-                  onChange={(e) => setCityCountry(e.target.value)}
-                  placeholder="Search city or hospital area..."
-                  style={{
-                    padding: '7px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid #334155',
-                    backgroundColor: '#131C2A',
-                    color: '#FFFFFF',
-                    fontSize: '12.5px',
-                    minWidth: '210px',
-                  }}
-                />
-                <button
-                  type="submit"
-                  disabled={searching}
-                  style={{
-                    backgroundColor: '#2563EB',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    padding: '8px 14px',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {searching ? 'Finding...' : 'Search'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDetectGPS}
-                  disabled={loading}
-                  style={{
-                    backgroundColor: '#10B981',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    padding: '8px 14px',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {loading ? 'Locating...' : '🎯 My GPS'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsFullscreen(false)}
-                  style={{
-                    backgroundColor: '#E11D48',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    padding: '8px 16px',
-                    borderRadius: '999px',
-                    fontSize: '12.5px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    marginLeft: '6px',
-                  }}
-                >
-                  ✖ Close Full Screen
-                </button>
-              </form>
-            </div>
-
-            {/* 100% Full Screen Map Container */}
-            <div style={{ flex: 1, width: '100%', height: '100%', position: 'relative' }}>
-              <iframe
-                key={`fullscreen-map-${coords.latitude}-${coords.longitude}`}
-                title="Full Screen GPS Map"
-                width="100%"
-                height="100%"
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  width: '100%',
-                  height: '100%',
-                  border: 'none',
-                  display: 'block',
-                }}
-                src={getMapUrl(0.04)}
-              />
-            </div>
-          </div>,
-          document.body
-        )}
+      {/* 3. Emergency Helplines */}
+      <div className="dark-card">
+        <h4 className="widget-heading">🚑 Emergency Helplines</h4>
+        <div className="helpline-list">
+          <div className="helpline-row">
+            <span>🚨 National Emergency</span>
+            <a href="tel:999" className="helpline-link">999</a>
+          </div>
+          <div className="helpline-row">
+            <span>🏥 Red Crescent Blood</span>
+            <a href="tel:01811458537" className="helpline-link">01811-458537</a>
+          </div>
+          <div className="helpline-row">
+            <span>🩸 Quantum Blood Lab</span>
+            <a href="tel:01714010869" className="helpline-link">01714-010869</a>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
-
-const helplineRowStyle = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  padding: '6px 10px',
-  backgroundColor: '#0B111A',
-  borderRadius: '8px',
-};
