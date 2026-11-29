@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../services/api";
 import DashboardSidebar from "../components/DashboardSidebar";
 import DashboardHeader from "../components/DashboardHeader";
@@ -14,6 +15,9 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const [requestsLoading, setRequestsLoading] = useState(true);
   const [requestsError, setRequestsError] = useState("");
 
+  const [requestSort, setRequestSort] = useState("newest");
+  const [filterOpen, setFilterOpen] = useState(false);
+
   const [locationLoading, setLocationLoading] = useState(false);
   const [userLocation, setUserLocation] = useState(null);
   const [locationMessage, setLocationMessage] = useState("");
@@ -25,35 +29,64 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeError, setRouteError] = useState("");
 
-  useEffect(() => {
-    const fetchRequests = async () => {
-      try {
-        setRequestsLoading(true);
-        setRequestsError("");
+  const fetchRequests = useCallback(async () => {
+    try {
+      setRequestsLoading(true);
+      setRequestsError("");
 
-        const token = localStorage.getItem("lifelink_token");
+      const token = localStorage.getItem("lifelink_token");
 
-        const response = await api.get("/blood-requests", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+      const response = await api.get("/blood-requests", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-        setRequests(response.data.requests || []);
-      } catch (error) {
-        console.error("Blood requests loading error:", error);
+      setRequests(response.data.requests || []);
+    } catch (error) {
+      console.error("Blood requests loading error:", error);
 
-        setRequestsError(
-          error.response?.data?.message ||
-            "Blood requests could not be loaded."
-        );
-      } finally {
-        setRequestsLoading(false);
-      }
-    };
-
-    fetchRequests();
+      setRequestsError(
+        error.response?.data?.message ||
+          "Blood requests could not be loaded."
+      );
+    } finally {
+      setRequestsLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchRequests();
+  }, [fetchRequests]);
+
+  const handleRequestCreated = async () => {
+    await fetchRequests();
+    setActiveSection("overview");
+  };
+
+  const filteredRequests = useMemo(() => {
+    let result = [...requests];
+
+    if (requestSort === "emergency") {
+      result = result.filter(
+        (request) =>
+          request.urgency?.toLowerCase() === "emergency"
+      );
+    }
+
+    result.sort((a, b) => {
+      const dateA = new Date(a.createdAt || 0).getTime();
+      const dateB = new Date(b.createdAt || 0).getTime();
+
+      if (requestSort === "oldest") {
+        return dateA - dateB;
+      }
+
+      return dateB - dateA;
+    });
+
+    return result;
+  }, [requests, requestSort]);
 
   const handleSetMyLocation = () => {
     if (!navigator.geolocation) {
@@ -251,6 +284,12 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     admin: "Admin Panel",
   };
 
+  const filterLabels = {
+    newest: "New to old",
+    oldest: "Old to new",
+    emergency: "Emergency",
+  };
+
   return (
     <div className="dashboard-layout">
       <DashboardSidebar
@@ -271,6 +310,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           <BloodRequest
             user={user}
             onBack={() => setActiveSection("overview")}
+            onRequestCreated={handleRequestCreated}
           />
         ) : activeSection === "profile" ||
           activeSection === "donations" ||
@@ -352,9 +392,62 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                     <p>Blood requests around your location</p>
                   </div>
 
-                  <button className="feed-filter-button">
-                    Filter
-                  </button>
+                  <div className="feed-filter-wrapper">
+                    <button
+                      type="button"
+                      className="feed-filter-button"
+                      onClick={() =>
+                        setFilterOpen((previous) => !previous)
+                      }
+                      aria-expanded={filterOpen}
+                    >
+                      {filterLabels[requestSort]}
+                      <span>{filterOpen ? "▲" : "▼"}</span>
+                    </button>
+
+                    {filterOpen && (
+                      <div className="feed-filter-dropdown">
+                        <button
+                          type="button"
+                          className={
+                            requestSort === "newest" ? "active" : ""
+                          }
+                          onClick={() => {
+                            setRequestSort("newest");
+                            setFilterOpen(false);
+                          }}
+                        >
+                          New to old
+                        </button>
+
+                        <button
+                          type="button"
+                          className={
+                            requestSort === "oldest" ? "active" : ""
+                          }
+                          onClick={() => {
+                            setRequestSort("oldest");
+                            setFilterOpen(false);
+                          }}
+                        >
+                          Old to new
+                        </button>
+
+                        <button
+                          type="button"
+                          className={
+                            requestSort === "emergency" ? "active" : ""
+                          }
+                          onClick={() => {
+                            setRequestSort("emergency");
+                            setFilterOpen(false);
+                          }}
+                        >
+                          Emergency
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div className="request-list">
@@ -372,15 +465,17 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
 
                   {!requestsLoading &&
                     !requestsError &&
-                    requests.length === 0 && (
+                    filteredRequests.length === 0 && (
                       <p className="feed-status">
-                        No active blood requests found.
+                        {requestSort === "emergency"
+                          ? "No emergency requests found."
+                          : "No active blood requests found."}
                       </p>
                     )}
 
                   {!requestsLoading &&
                     !requestsError &&
-                    requests.map((request) => {
+                    filteredRequests.map((request) => {
                       const urgency = getUrgency(request);
 
                       return (

@@ -39,7 +39,11 @@ function MapController({ position, onPositionChange }) {
   return null;
 }
 
-export default function BloodRequest({ user, onBack }) {
+export default function BloodRequest({
+  user,
+  onBack,
+  onRequestCreated,
+}) {
   const [form, setForm] = useState({
     bloodGroup: "",
     units: 1,
@@ -323,6 +327,10 @@ export default function BloodRequest({ user, onBack }) {
       setSuggestions([]);
       setSearchError("");
       setPosition(null);
+
+      if (onRequestCreated) {
+        await onRequestCreated();
+      }
     } catch (error) {
       console.error("Blood request submission error:", error);
 
