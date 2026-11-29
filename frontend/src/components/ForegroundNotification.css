@@ -1,0 +1,87 @@
+
+.foreground-notification {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 10000;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: min(380px, calc(100vw - 32px));
+  padding: 18px;
+  background: #ffffff;
+  border: 1px solid #f1d5d8;
+  border-left: 5px solid #d62839;
+  border-radius: 14px;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.15);
+  animation: foregroundNotificationSlideIn 0.3s ease;
+}
+
+.foreground-notification-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  color: #ffffff;
+  background: #d62839;
+  border-radius: 50%;
+  font-size: 22px;
+}
+
+.foreground-notification-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.foreground-notification-content h4 {
+  margin: 0 0 6px;
+  color: #202124;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.foreground-notification-content p {
+  margin: 0;
+  color: #5f6368;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.foreground-notification-close {
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #777777;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.foreground-notification-close:hover {
+  color: #d62839;
+}
+
+@keyframes foregroundNotificationSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(25px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 480px) {
+  .foreground-notification {
+    top: 12px;
+    right: 12px;
+    width: calc(100vw - 24px);
+    padding: 14px;
+  }
+}

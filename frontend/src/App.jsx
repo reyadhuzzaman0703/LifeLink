@@ -1,9 +1,14 @@
 
 import { useEffect, useState } from "react";
+import { onMessage } from "firebase/messaging";
 import api from "./services/api";
+import { getFirebaseMessaging } from "./services/firebase";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
+import PushNotificationButton from "./components/PushNotificationButton";
+import "./components/PushNotificationButton.css";
+import "./components/ForegroundNotification.css";
 import "./App.css";
 
 function isProfileComplete(user) {
@@ -24,6 +29,8 @@ function App() {
     useState("checking");
   const [verificationMessage, setVerificationMessage] =
     useState("");
+  const [foregroundNotification, setForegroundNotification] =
+    useState(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -94,6 +101,64 @@ function App() {
       });
   }, []);
 
+  useEffect(() => {
+    if (
+      !user ||
+      !("Notification" in window) ||
+      Notification.permission !== "granted"
+    ) {
+      return;
+    }
+
+    let unsubscribe;
+    let cancelled = false;
+
+    const setupForegroundListener = async () => {
+      try {
+        const messaging = await getFirebaseMessaging();
+
+        if (!messaging || cancelled) {
+          return;
+        }
+
+        unsubscribe = onMessage(
+          messaging,
+          (payload) => {
+            const title =
+              payload.notification?.title ||
+              payload.data?.title ||
+              "LifeLink Notification";
+
+            const body =
+              payload.notification?.body ||
+              payload.data?.body ||
+              "You have a new notification.";
+
+            setForegroundNotification({
+              title,
+              body,
+            });
+          }
+        );
+      } catch (error) {
+        console.error(
+          "Foreground notification listener error:",
+          error
+        );
+      }
+    };
+
+    setupForegroundListener();
+
+    return () => {
+      cancelled = true;
+
+      if (unsubscribe) {
+        unsubscribe();
+      }
+    };
+  }, [user]);
+
   const handleAuthSuccess = (authenticatedUser) => {
     setUser(authenticatedUser);
 
@@ -122,6 +187,7 @@ function App() {
     localStorage.removeItem("lifelink_token");
     localStorage.removeItem("lifelink_user");
     setUser(null);
+    setForegroundNotification(null);
   };
 
   if (checkingAuth) {
@@ -180,11 +246,40 @@ function App() {
   }
 
   return (
-    <Dashboard
-      user={user}
-      onLogout={handleLogout}
-      onUserUpdate={handleUserUpdate}
-    />
+    <>
+      <Dashboard
+        user={user}
+        onLogout={handleLogout}
+        onUserUpdate={handleUserUpdate}
+      />
+
+      <PushNotificationButton />
+
+      {foregroundNotification && (
+        <div
+          className="foreground-notification"
+          role="status"
+        >
+          <div className="foreground-notification-icon">
+            ♥
+          </div>
+
+          <div className="foreground-notification-content">
+            <h4>{foregroundNotification.title}</h4>
+            <p>{foregroundNotification.body}</p>
+          </div>
+
+          <button
+            type="button"
+            className="foreground-notification-close"
+            aria-label="Dismiss notification"
+            onClick={() => setForegroundNotification(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
