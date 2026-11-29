@@ -1,3 +1,4 @@
+
 import "./Dashboard.css";
 
 const sectionDetails = {
@@ -51,11 +52,11 @@ function DashboardHeader({ user, activeSection }) {
 
       <div className="header-user">
         <div className="header-user-info">
-          <h4>{user?.name || "LifeLink User"}</h4>
+          <h4>{user?.name || "User"}</h4>
           <p>
             {user?.role === "admin"
               ? "Administrator"
-              : "Blood Donor"}
+              : "Member"}
           </p>
         </div>
 
