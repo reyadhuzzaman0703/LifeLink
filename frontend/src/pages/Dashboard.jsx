@@ -7,12 +7,16 @@ import RouteMap from "../components/RouteMap";
 import BloodRequest from "./BloodRequest";
 import Profile from "./Profile";
 import DonorNotifications from "./DonorNotifications";
+import AdminDashboard from "./AdminDashboard";
 import EmergencyBulletin from "../components/EmergencyBulletin";
 import "./DashboardFeed.css";
 import "../components/Dashboard.css";
 
 function Dashboard({ user, onLogout, onUserUpdate }) {
-  const [activeSection, setActiveSection] = useState("overview");
+  const [activeSection, setActiveSection] = useState(() =>
+    user?.role === "admin" ? "admin" : "overview"
+  );
+
   const [requests, setRequests] = useState([]);
   const [requestsLoading, setRequestsLoading] = useState(true);
   const [requestsError, setRequestsError] = useState("");
@@ -30,6 +34,14 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const [routeData, setRouteData] = useState(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeError, setRouteError] = useState("");
+
+  useEffect(() => {
+    if (user?.role === "admin") {
+      setActiveSection("admin");
+    } else if (user) {
+      setActiveSection("overview");
+    }
+  }, [user?.role]);
 
   const fetchRequests = useCallback(async () => {
     try {
@@ -58,8 +70,12 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   }, []);
 
   useEffect(() => {
-    fetchRequests();
-  }, [fetchRequests]);
+    if (user?.role !== "admin") {
+      fetchRequests();
+    } else {
+      setRequestsLoading(false);
+    }
+  }, [fetchRequests, user?.role]);
 
   const handleRequestCreated = async () => {
     await fetchRequests();
@@ -308,7 +324,9 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           onLogout={onLogout}
         />
 
-        {activeSection === "blood-request" ? (
+        {activeSection === "admin" && user?.role === "admin" ? (
+          <AdminDashboard user={user} />
+        ) : activeSection === "blood-request" ? (
           <BloodRequest
             user={user}
             onBack={() => setActiveSection("overview")}
