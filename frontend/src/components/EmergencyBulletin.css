@@ -1,0 +1,539 @@
+.eb-page{
+    width:100%;
+    max-width:1500px;
+    margin:0 auto;
+    padding:clamp(18px,3vw,34px);
+    color:#eef2f8
+}
+
+.eb-heading{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:20px;
+    margin-bottom:24px
+}
+
+.eb-heading h1{
+    font-size:clamp(26px,3vw,36px);
+    margin:10px 0 8px;
+    font-weight:800;
+    letter-spacing:-.7px
+}
+
+.eb-heading p{
+    margin:0;
+    color:#9da9bc;
+    line-height:1.6
+}
+
+.eb-eyebrow{
+    display:inline-flex;
+    align-items:center;
+    gap:9px;
+    color:#ff6978;
+    font-size:11px;
+    font-weight:800;
+    letter-spacing:1.5px
+}
+
+.eb-heading-light{
+    width:9px;
+    height:9px;
+    border-radius:50%;
+    background:#ff3e55;
+    box-shadow:0 0 0 4px #ff3e5522,0 0 15px #ff3e55;
+    animation:eb-pulse 1.25s infinite
+}
+
+.eb-primary-button,.eb-secondary-button,.eb-close-button,.eb-respond-button{
+    border:0;
+    border-radius:11px;
+    padding:12px 17px;
+    font-weight:750;
+    cursor:pointer;
+    transition:transform .18s,background .18s,opacity .18s
+}
+
+.eb-primary-button{
+    background:linear-gradient(135deg,#f04458,#bd1835);
+    color:white;
+    box-shadow:0 8px 24px #d52c442b
+}
+
+.eb-primary-button:hover,.eb-secondary-button:hover,.eb-close-button:hover,.eb-respond-button:hover{
+    transform:translateY(-1px)
+}
+
+.eb-primary-button:disabled,.eb-secondary-button:disabled,.eb-close-button:disabled,.eb-respond-button:disabled{
+    opacity:.55;
+    cursor:not-allowed;
+    transform:none
+}
+
+.eb-create-panel{
+    background:#151c29;
+    border:1px solid #2b3546;
+    border-radius:20px;
+    padding:22px;
+    margin-bottom:24px;
+    box-shadow:0 15px 40px #0002
+}
+
+.eb-panel-title h2{
+    margin:7px 0 20px;
+    font-size:21px
+}
+
+.eb-form-grid{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:15px
+}
+
+.eb-form-grid label,.eb-edit-form label{
+    display:flex;
+    flex-direction:column;
+    gap:8px;color:#c6cfdd;
+    font-size:13px;
+    font-weight:650
+}
+
+.eb-form-grid input,.eb-form-grid textarea,.eb-form-grid select,.eb-requirement-row input,.eb-requirement-row select,.eb-edit-form input,.eb-edit-form textarea{
+    width:100%;
+    min-width:0;
+    box-sizing:border-box;
+    background:#0d1420;
+    border:1px solid #303c50;
+    border-radius:10px;
+    padding:11px 12px;
+    color:#f2f5fb;
+    font:inherit;
+    outline:none
+}
+
+.eb-form-grid input:focus,.eb-form-grid textarea:focus,.eb-form-grid select:focus,.eb-requirement-row input:focus,.eb-requirement-row select:focus,.eb-edit-form input:focus,.eb-edit-form textarea:focus{
+    border-color:#ff566a;
+    box-shadow:0 0 0 3px #ff566a20
+}
+
+.eb-form-grid textarea,.eb-edit-form textarea{
+    resize:vertical
+}
+
+.eb-full-field{
+    grid-column:1/-1
+}
+
+.eb-hospital-form{
+    position:relative;
+    border:1px solid #303c50;
+    border-radius:15px;
+    padding:18px;
+    margin:20px 0
+}
+
+.eb-hospital-form legend{
+    padding:0 9px;
+    color:#ff8592;
+    font-weight:800
+}
+
+.eb-remove-hospital{
+    position:absolute;
+    right:16px;
+    top:5px
+}
+
+.eb-requirements-heading{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin:17px 0 10px;
+    color:#dce4ef;
+    font-size:13px
+}
+
+.eb-text-button{
+    border:0;
+    background:none;
+    color:#ff8a97;
+    font-weight:750;
+    cursor:pointer;
+    padding:7px
+}
+
+.eb-requirement-row{
+    display:grid;
+    grid-template-columns:1fr 1fr 34px;
+    gap:9px;
+    margin-top:8px
+}
+
+.eb-icon-button{
+    border:1px solid #4b3541;
+    background:#2a1720;
+    color:#ff8b98;
+    border-radius:9px;
+    font-size:22px;
+    cursor:pointer
+}
+
+.eb-publish-button{
+    width:100%;
+    margin-top:20px
+}
+
+.eb-message{
+    padding:13px 16px;
+    border-radius:11px;
+    margin:14px 0;
+    font-size:14px
+}
+
+.eb-message-error{
+    background:#421d28;
+    border:1px solid #873447;
+    color:#ffb4bd
+}
+
+.eb-message-success{
+    background:#15382e;
+    border:1px solid #286c55;
+    color:#a8f0cf
+}
+
+.eb-state-card{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:12px;
+    min-height:160px;
+    padding:24px;
+    border:1px solid #293447;
+    background:#141b28;
+    border-radius:18px;
+    color:#aab6c8
+}
+
+.eb-clear-state{
+    flex-direction:column;
+    text-align:center;
+    gap:5px
+}
+
+.eb-clear-state h2{
+    color:#e9eef6;
+    margin:7px 0;
+    font-size:22px
+}
+
+.eb-clear-state p{
+    margin:0;
+    color:#98a6ba
+}
+
+.eb-shield{
+    display:grid;
+    place-items:center;
+    width:46px;
+    height:46px;
+    border-radius:50%;
+    background:#1b4035;
+    color:#72e0ae;
+    font-size:25px
+}
+
+.eb-loading-orb{
+    width:12px;
+    height:12px;
+    border-radius:50%;
+    background:#ff5267;
+    box-shadow:0 0 14px #ff5267;
+    animation:eb-pulse .8s infinite
+}
+
+.eb-cards{
+    display:grid;
+    gap:22px
+}
+
+.eb-card{
+    position:relative;
+    overflow:hidden;
+    border:1px solid #3a2d3b;
+    border-radius:20px;
+    background:linear-gradient(120deg,#171d2a 0%,#141a26 65%,#211923 100%);
+    box-shadow:0 15px 35px #0002
+}
+
+.eb-card:before{
+    content:"";
+    position:absolute;
+    inset:0 auto 0 0;
+    width:4px;
+    background:linear-gradient(#ff4258,#315fff,#ff4258);
+    box-shadow:0 0 17px #ff4258
+}
+
+.eb-card-lights{
+    display:flex;
+    gap:7px;
+    position:absolute;
+    right:0;
+    top:0;
+    width:108px;
+    height:9px;
+    padding:0 13px;
+    justify-content:center
+}
+
+.eb-card-lights span{
+    flex:1;
+    height:7px;
+    border-radius:0 0 5px 5px;
+    animation:eb-siren 1.1s infinite
+}
+
+.eb-card-lights span:nth-child(1){
+    background:#ff354c;
+    box-shadow:0 0 15px #ff354c;
+    animation-delay:0s
+}
+
+.eb-card-lights span:nth-child(2){
+    background:#3973ff;
+    box-shadow:0 0 15px #3973ff;
+    animation-delay:.28s
+}
+.eb-card-lights span:nth-child(3){
+    background:#ff354c;
+    box-shadow:0 0 15px #ff354c;
+    animation-delay:.56s
+}
+.eb-card-content{
+    padding:24px 26px 25px
+}
+
+.eb-card-meta{
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-bottom:15px
+}
+
+.eb-live-label,.eb-injured-label{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    border-radius:7px;
+    padding:7px 10px;
+    font-size:10px;
+    font-weight:850;
+    letter-spacing:.7px
+}
+
+.eb-live-label{
+    background:#481e2a;
+    color:#ff9ba7;
+    border:1px solid #793342
+}
+
+.eb-live-dot{
+    width:7px;
+    height:7px;
+    border-radius:50%;
+    background:#ff4158;
+    box-shadow:0 0 9px #ff4158;
+    animation:eb-pulse 1s infinite
+}
+
+.eb-injured-label{
+    background:#282332;
+    color:#ffcfb0;
+    border:1px solid #4b3b43
+}
+
+.eb-card-meta time{
+    margin-left:auto;
+    color:#8997aa;
+    font-size:11px
+}
+
+.eb-card h2{
+    font-size:clamp(21px,2.5vw,28px);
+    margin:0 0 9px;
+    color:#f4f6fb;
+    letter-spacing:-.4px
+}
+
+.eb-description{
+    margin:0;
+    color:#aab5c7;
+    line-height:1.7;
+    white-space:pre-wrap
+}
+
+.eb-response-stats{
+    display:flex;
+    flex-wrap:wrap;
+    gap:9px;
+    margin:18px 0
+}
+
+.eb-response-stats span{
+    background:#202938;
+    border:1px solid #303d50;
+    border-radius:9px;
+    padding:9px 12px;
+    color:#aebbd0;
+    font-size:12px
+}
+
+.eb-response-stats strong{
+    color:#f3f6fc;
+    font-size:15px;
+    margin-right:4px
+}
+
+.eb-hospital-list{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));
+    gap:13px;
+    margin-top:18px
+}
+
+.eb-hospital-card{
+    background:#101722;
+    border:1px solid #2b3749;
+    border-radius:15px;
+    padding:17px
+}
+
+.eb-hospital-heading{
+    display:flex;
+    align-items:flex-start;
+    gap:12px
+}
+
+.eb-hospital-number{
+    display:grid;
+    place-items:center;
+    flex:0 0 35px;
+    height:35px;
+    border-radius:10px;
+    background:#2a2030;
+    color:#ff8290;
+    font-weight:850;
+    font-size:12px
+}
+
+.eb-hospital-heading h3{
+    margin:1px 0 5px;
+    color:#eaf0f8;
+    font-size:16px
+}
+
+.eb-hospital-heading p{
+    margin:0;
+    color:#8795aa;
+    font-size:12px;
+    line-height:1.5
+}
+
+.eb-blood-needs{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin:15px 0
+}
+
+.eb-blood-chip{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    border:1px solid #65303c;
+    background:#321c27;
+    border-radius:8px;
+    padding:7px 9px;
+    color:#ffb3bd;
+    font-size:11px
+}
+
+.eb-blood-chip b{
+    font-size:13px;
+    color:#ff6478
+}
+
+.eb-blood-chip span{
+    color:#d4a8b0
+}
+
+.eb-respond-button{
+    width:100%;
+    background:linear-gradient(135deg,#e93c55,#b71c39);
+    color:#fff;
+    padding:11px 12px;
+    font-size:12px
+}
+
+.eb-respond-button.eb-responded{
+    background:#1b4437;
+    color:#a9f0ce;
+    border:1px solid #2b7659
+}
+
+.eb-admin-actions{
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+    margin-top:18px
+}
+
+.eb-secondary-button{
+    background:#253145;
+    border:1px solid #3b4a61;
+    color:#dce5f3
+}
+
+.eb-close-button{
+    background:#3a2029;
+    border:1px solid #713442;
+    color:#ffb0ba
+}
+
+.eb-edit-form{
+    display:grid;
+    gap:13px;
+    border-top:1px solid #30394a;
+    margin-top:18px;
+    padding-top:18px
+}
+
+.eb-edit-form>div{
+    display:flex;
+    align-items:center;
+    gap:10px
+}
+
+.eb-refresh-button{
+    display:block;
+    margin:22px auto 0;
+    border:1px solid #334156;
+    border-radius:10px;
+    background:#1b2534;
+    color:#cbd6e6;
+    padding:10px 16px;
+    cursor:pointer
+}
+
+.eb-refresh-button:disabled{
+    opacity:.5;
+    cursor:wait
+}
+
+@keyframes eb-pulse{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes eb-siren{0%,42%,100%{opacity:.38;transform:scaleY(.72)}18%,28%{opacity:1;transform:scaleY(1);box-shadow:0 0 15px currentColor}}
+@media(prefers-reduced-motion:reduce){.eb-heading-light,.eb-live-dot,.eb-loading-orb,.eb-card-lights span{animation:none}}
+@media(max-width:680px){.eb-page{padding:15px}.eb-heading{align-items:flex-start;flex-direction:column}.eb-heading>.eb-primary-button{width:100%}.eb-card-content{padding:20px 16px}.eb-card-meta time{width:100%;margin-left:0}.eb-form-grid{grid-template-columns:1fr}.eb-full-field{grid-column:auto}.eb-admin-actions{flex-direction:column}.eb-admin-actions button{width:100%}.eb-requirement-row{grid-template-columns:1fr 1fr 32px}.eb-hospital-form{padding:15px 12px}}

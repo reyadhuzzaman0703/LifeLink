@@ -6,6 +6,8 @@ import DashboardHeader from "../components/DashboardHeader";
 import RouteMap from "../components/RouteMap";
 import BloodRequest from "./BloodRequest";
 import Profile from "./Profile";
+import DonorNotifications from "./DonorNotifications";
+import EmergencyBulletin from "../components/EmergencyBulletin";
 import "./DashboardFeed.css";
 import "../components/Dashboard.css";
 
@@ -321,23 +323,9 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             onUserUpdate={onUserUpdate}
           />
         ) : activeSection === "donor-notifications" ? (
-          <div className="feed-page">
-            <section className="feed-heading">
-              <div>
-                <span className="feed-eyebrow">
-                  LIFELINK COMMUNITY
-                </span>
-                <h1>Donor Notifications</h1>
-                <p>
-                  Blood donation requests sent to you.
-                </p>
-              </div>
-            </section>
-
-            <div className="feed-status">
-              Donor notification integration is coming next.
-            </div>
-          </div>
+          <DonorNotifications user={user} />
+        ) : activeSection === "emergency" ? (
+          <EmergencyBulletin user={user} />
         ) : activeSection === "overview" ? (
           <div className="feed-page">
             <section className="feed-heading">
