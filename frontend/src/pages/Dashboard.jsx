@@ -19,9 +19,13 @@ import "../components/Dashboard.css";
 import "./AdminDashboard.css";
 
 function Dashboard({ user, onLogout, onUserUpdate }) {
-  const [activeSection, setActiveSection] = useState(() =>
-    user?.role === "admin" ? "admin" : "overview"
-  );
+  const [activeSection, setActiveSection] = useState(() => {
+    const sectionParam = new URLSearchParams(window.location.search).get(
+      "section"
+    );
+    if (sectionParam) return sectionParam;
+    return user?.role === "admin" ? "admin" : "overview";
+  });
   const [adminUserFilter, setAdminUserFilter] = useState({
     bloodGroup: "",
     availableOnly: false,
@@ -46,6 +50,14 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const [routeError, setRouteError] = useState("");
 
   useEffect(() => {
+    const sectionParam = new URLSearchParams(window.location.search).get(
+      "section"
+    );
+    if (sectionParam) {
+      setActiveSection(sectionParam);
+      return;
+    }
+
     if (user?.role === "admin") {
       setActiveSection("admin");
     } else if (user) {

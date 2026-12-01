@@ -440,16 +440,20 @@ function EmergencyBulletin({ user }) {
       return;
     }
 
-    setActionLoading(`respond-${bulletin._id}`);
+    if (!user?.bloodGroup) {
+      setError("Please set your blood group in your profile before responding.");
+      return;
+    }
+
+    setActionLoading(`respond-${bulletin._id}-${hospital._id}`);
     setError("");
     setSuccess("");
 
     try {
       const { data } = await api.post(
-        `/emergency-bulletins/${bulletin._id}/respond`,
+        `/emergency-bulletin-responses/${bulletin._id}/hospitals/${hospital._id}/respond`,
         {
-          response: "going",
-          hospitalId: hospital._id,
+          bloodGroup: user.bloodGroup,
         }
       );
 
@@ -462,6 +466,33 @@ function EmergencyBulletin({ user }) {
       setError(
         err.response?.data?.message ||
           "Could not register your response."
+      );
+    } finally {
+      setActionLoading("");
+    }
+  };
+
+  const handleArrived = async (bulletin, hospital) => {
+    if (!hospital?._id) return;
+
+    setActionLoading(`arrived-${bulletin._id}-${hospital._id}`);
+    setError("");
+    setSuccess("");
+
+    try {
+      const { data } = await api.patch(
+        `/emergency-bulletin-responses/${bulletin._id}/hospitals/${hospital._id}/arrived`,
+        {
+          bloodGroup: user?.bloodGroup,
+        }
+      );
+
+      setSuccess(data?.message || "Arrival recorded successfully.");
+      await fetchBulletins();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Could not record your arrival."
       );
     } finally {
       setActionLoading("");
@@ -1031,7 +1062,22 @@ function EmergencyBulletin({ user }) {
                     <div className="eb-hospital-list">
                       {(bulletin.hospitals || []).map((hospital, index) => {
                         const requirements = hospital.bloodRequirements || [];
-                        const responded = isGoing(bulletin, hospital._id);
+                        const hospitalResponses = (
+                          bulletin.responses || []
+                        ).filter(
+                          (r) => String(r.hospitalId) === String(hospital._id)
+                        );
+                        const myHospitalResponse = hospitalResponses.find(
+                          (r) =>
+                            String(r.donor?._id || r.donor) === userId &&
+                            (!user?.bloodGroup ||
+                              r.bloodGroup === user.bloodGroup)
+                        );
+                        const responded =
+                          Boolean(myHospitalResponse) ||
+                          isGoing(bulletin, hospital._id);
+                        const hasArrived =
+                          myHospitalResponse?.status === "arrived";
 
                         return (
                           <section
@@ -1045,48 +1091,90 @@ function EmergencyBulletin({ user }) {
                               <div>
                                 <h3>{hospital.name || "Hospital"}</h3>
                                 <p>
-                                  {hospital.address || "Address not provided"}
+                                  {hospital.location ||
+                                    hospital.address ||
+                                    "Address not provided"}
                                 </p>
                               </div>
                             </div>
 
                             <div className="eb-blood-needs">
-                              {requirements.map((requirement, reqIndex) => (
-                                <span
-                                  className="eb-blood-chip"
-                                  key={requirement._id || reqIndex}
-                                >
-                                  <b>{requirement.bloodGroup}</b>
-                                  <span>
-                                    {requirement.remainingUnits ??
-                                      requirement.requiredUnits ??
-                                      0}{" "}
-                                    units needed
+                              {requirements.map((requirement, reqIndex) => {
+                                const goingForGroup = hospitalResponses.filter(
+                                  (r) =>
+                                    r.bloodGroup === requirement.bloodGroup
+                                ).length;
+                                const remainingForGroup = Math.max(
+                                  0,
+                                  (requirement.requiredUnits ?? 0) -
+                                    goingForGroup
+                                );
+
+                                return (
+                                  <span
+                                    className="eb-blood-chip"
+                                    key={requirement._id || reqIndex}
+                                  >
+                                    <b>{requirement.bloodGroup}</b>
+                                    <span>
+                                      {requirement.remainingUnits ??
+                                        remainingForGroup}{" "}
+                                      units needed
+                                    </span>
                                   </span>
-                                </span>
-                              ))}
+                                );
+                              })}
                             </div>
 
                             {!isAdmin && (
-                              <button
-                                type="button"
-                                className={`eb-respond-button ${
-                                  responded ? "eb-responded" : ""
-                                }`}
-                                disabled={
-                                  responded ||
-                                  actionLoading === `respond-${bulletin._id}`
-                                }
-                                onClick={() =>
-                                  handleRespond(bulletin, hospital)
-                                }
-                              >
-                                {actionLoading === `respond-${bulletin._id}`
-                                  ? "Registering response..."
-                                  : responded
-                                    ? "✓ Response registered"
-                                    : "I'm going to this hospital"}
-                              </button>
+                              <div className="eb-hospital-actions">
+                                <button
+                                  type="button"
+                                  className={`eb-respond-button ${
+                                    responded ? "eb-responded" : ""
+                                  }`}
+                                  disabled={
+                                    responded ||
+                                    actionLoading ===
+                                      `respond-${bulletin._id}-${hospital._id}`
+                                  }
+                                  onClick={() =>
+                                    handleRespond(bulletin, hospital)
+                                  }
+                                >
+                                  {actionLoading ===
+                                  `respond-${bulletin._id}-${hospital._id}`
+                                    ? "Registering response..."
+                                    : responded
+                                      ? "✓ Going to this hospital"
+                                      : "I'm going to this hospital"}
+                                </button>
+
+                                {responded && !hasArrived && (
+                                  <button
+                                    type="button"
+                                    className="eb-respond-button"
+                                    disabled={
+                                      actionLoading ===
+                                      `arrived-${bulletin._id}-${hospital._id}`
+                                    }
+                                    onClick={() =>
+                                      handleArrived(bulletin, hospital)
+                                    }
+                                  >
+                                    {actionLoading ===
+                                    `arrived-${bulletin._id}-${hospital._id}`
+                                      ? "Recording arrival..."
+                                      : "I've Arrived"}
+                                  </button>
+                                )}
+
+                                {hasArrived && (
+                                  <span className="eb-respond-button eb-responded">
+                                    ✓ Arrived
+                                  </span>
+                                )}
+                              </div>
                             )}
                           </section>
                         );

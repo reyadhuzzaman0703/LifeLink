@@ -12,6 +12,13 @@ function DonorNotifications({ user }) {
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [startingChatId, setStartingChatId] = useState(null);
   const [activeChatId, setActiveChatId] = useState(null);
+  const [chatData, setChatData] = useState(null);
+  const [confirmationData, setConfirmationData] = useState(null);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [messageInput, setMessageInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const [confirmingAction, setConfirmingAction] = useState(false);
 
   const token = localStorage.getItem("lifelink_token");
   const currentUserId = user?._id || user?.id;
@@ -40,6 +47,13 @@ function DonorNotifications({ user }) {
 
   useEffect(() => {
     fetchNotifications();
+
+    const notificationIdParam = new URLSearchParams(window.location.search).get(
+      "notificationId"
+    );
+    if (notificationIdParam) {
+      handleViewDetails(notificationIdParam);
+    }
   }, []);
 
   const handleViewDetails = async (id) => {
@@ -93,6 +107,7 @@ function DonorNotifications({ user }) {
       );
 
       await fetchNotifications();
+      await handleOpenChat(notificationId);
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -100,6 +115,91 @@ function DonorNotifications({ user }) {
       );
     } finally {
       setStartingChatId(null);
+    }
+  };
+
+  const handleOpenChat = async (notificationId) => {
+    try {
+      setChatLoading(true);
+      setError("");
+
+      const chatRes = await api.get(`/chats/notification/${notificationId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const chat = chatRes.data.chat;
+      setChatData(chat);
+      setConfirmationData(chatRes.data.confirmation || null);
+      setActiveChatId(chat?._id || null);
+
+      if (chat?._id) {
+        const msgRes = await api.get(`/chats/${chat._id}/messages`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setChatMessages(msgRes.data.messages || []);
+      }
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Could not load chat conversation."
+      );
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const handleSendMessage = async (event) => {
+    event.preventDefault();
+    if (!chatData?._id || !messageInput.trim()) return;
+
+    try {
+      setSendingMessage(true);
+      setError("");
+
+      const res = await api.post(
+        `/chats/${chatData._id}/messages`,
+        { content: messageInput.trim() },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      if (res.data?.data) {
+        setChatMessages((prev) => [...prev, res.data.data]);
+      }
+      setMessageInput("");
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not send message.");
+    } finally {
+      setSendingMessage(false);
+    }
+  };
+
+  const handleSubmitConfirmation = async (answer) => {
+    if (!chatData?._id) return;
+
+    try {
+      setConfirmingAction(true);
+      setError("");
+      setSuccess("");
+
+      const res = await api.post(
+        `/chats/${chatData._id}/confirmation`,
+        { response: answer },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      setConfirmationData(res.data.confirmation || null);
+      setSuccess(res.data.message || "Confirmation recorded.");
+
+      if (res.data.confirmation?.status && res.data.confirmation.status !== "pending") {
+        setChatData((prev) => (prev ? { ...prev, status: "ended" } : prev));
+      }
+
+      await fetchNotifications();
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Could not submit confirmation."
+      );
+    } finally {
+      setConfirmingAction(false);
     }
   };
 
@@ -261,6 +361,15 @@ function DonorNotifications({ user }) {
                           : "Start Chat"}
                       </button>
                     )}
+
+                    {notification.status !== "notified" && (
+                      <button
+                        className="request-details-button"
+                        onClick={() => handleOpenChat(notification._id)}
+                      >
+                        Open Chat
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>
@@ -321,6 +430,129 @@ function DonorNotifications({ user }) {
                   selectedNotification.confirmationDeadline
                 ).toLocaleString()}
               </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {(chatLoading || chatData) && (
+        <div
+          className="donor-notification-modal-overlay"
+          onClick={() => {
+            setChatData(null);
+            setConfirmationData(null);
+            setChatMessages([]);
+          }}
+        >
+          <div
+            className="donor-notification-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              className="donor-notification-modal-close"
+              onClick={() => {
+                setChatData(null);
+                setConfirmationData(null);
+                setChatMessages([]);
+              }}
+            >
+              ×
+            </button>
+
+            <span className="feed-eyebrow">BLOOD REQUEST CHAT</span>
+            <h2>
+              {chatData?.bloodRequest?.bloodGroup || "Blood"} Request Chat
+            </h2>
+
+            {chatLoading ? (
+              <p>Loading chat...</p>
+            ) : (
+              <>
+                <p>
+                  Chat Status: <strong>{chatData?.status}</strong>
+                  {confirmationData?.deadline && (
+                    <>
+                      {" · "}Deadline:{" "}
+                      {new Date(confirmationData.deadline).toLocaleTimeString()}
+                    </>
+                  )}
+                </p>
+
+                {confirmationData && (
+                  <p>
+                    Confirmation: Donor ({confirmationData.donorConfirmation}) ·
+                    Requester ({confirmationData.requesterConfirmation}) ·{" "}
+                    <strong>{confirmationData.status}</strong>
+                  </p>
+                )}
+
+                <div
+                  style={{
+                    maxHeight: "220px",
+                    overflowY: "auto",
+                    margin: "12px 0",
+                    padding: "10px",
+                    border: "1px solid #333",
+                    borderRadius: "8px",
+                  }}
+                >
+                  {chatMessages.length === 0 ? (
+                    <p>No messages yet. Say hello to coordinate donation.</p>
+                  ) : (
+                    chatMessages.map((msg) => (
+                      <div key={msg._id} style={{ marginBottom: "8px" }}>
+                        <strong>{msg.sender?.name || "User"}: </strong>
+                        <span>{msg.content}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {chatData?.status === "active" && (
+                  <>
+                    <form
+                      onSubmit={handleSendMessage}
+                      style={{ display: "flex", gap: "8px", marginBottom: "12px" }}
+                    >
+                      <input
+                        type="text"
+                        value={messageInput}
+                        onChange={(e) => setMessageInput(e.target.value)}
+                        placeholder="Type a message..."
+                        style={{ flex: 1, padding: "8px" }}
+                      />
+                      <button
+                        type="submit"
+                        className="request-details-button"
+                        disabled={sendingMessage || !messageInput.trim()}
+                      >
+                        {sendingMessage ? "Sending..." : "Send"}
+                      </button>
+                    </form>
+
+                    {confirmationData?.status === "pending" && (
+                      <div style={{ display: "flex", gap: "8px" }}>
+                        <button
+                          type="button"
+                          className="request-details-button"
+                          disabled={confirmingAction}
+                          onClick={() => handleSubmitConfirmation("yes")}
+                        >
+                          Confirm Yes
+                        </button>
+                        <button
+                          type="button"
+                          className="request-details-button"
+                          disabled={confirmingAction}
+                          onClick={() => handleSubmitConfirmation("no")}
+                        >
+                          Decline No
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
             )}
           </div>
         </div>
