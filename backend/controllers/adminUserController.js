@@ -234,6 +234,63 @@ export const deleteUser = async (req, res) => {
     });
   }
 };
+
+// Promote or change user role (e.g. make a user an admin)
+export const updateUserRole = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { role } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid User ID",
+      });
+    }
+
+    if (!["user", "admin"].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: "Role must be 'user' or 'admin'",
+      });
+    }
+
+    if (id === req.user._id.toString() && role !== "admin") {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot remove your own admin role",
+      });
+    }
+
+    const user = await User.findById(id).select("name email phone role isActive");
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    user.role = role;
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message:
+        role === "admin"
+          ? `${user.name} has been promoted to Admin`
+          : `${user.name} role updated to User`,
+      user,
+    });
+  } catch (error) {
+    console.error("Admin update user role error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update user role",
+    });
+  }
+};
 export const getAllAdmins = async (req, res) => {
   try {
     const admins = await User.find({ role: "admin" })

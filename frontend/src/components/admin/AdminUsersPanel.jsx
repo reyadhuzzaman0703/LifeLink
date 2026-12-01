@@ -32,6 +32,7 @@ function AdminUsersPanel({
   const [error, setError] = useState("");
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [confirmDeleteUser, setConfirmDeleteUser] = useState(null);
+  const [confirmMakeAdminUser, setConfirmMakeAdminUser] = useState(null);
 
   const buildParams = useCallback(() => {
     const params = { page, limit: 10 };
@@ -134,6 +135,26 @@ function AdminUsersPanel({
       onDataChanged?.();
     } catch (err) {
       setError(err.response?.data?.message || "Failed to delete user.");
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const handleMakeAdmin = async () => {
+    if (!confirmMakeAdminUser) return;
+    try {
+      setActionLoadingId(confirmMakeAdminUser._id);
+      setError("");
+      await api.patch(`/admin/users/${confirmMakeAdminUser._id}/role`, {
+        role: "admin",
+      });
+      setConfirmMakeAdminUser(null);
+      await fetchUsers();
+      onDataChanged?.();
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Failed to promote user to admin."
+      );
     } finally {
       setActionLoadingId(null);
     }
@@ -389,6 +410,15 @@ function AdminUsersPanel({
 
                         <button
                           type="button"
+                          className="admin-action-btn success"
+                          disabled={actionLoadingId === item._id}
+                          onClick={() => setConfirmMakeAdminUser(item)}
+                        >
+                          Make Admin
+                        </button>
+
+                        <button
+                          type="button"
                           className="admin-action-btn danger"
                           disabled={actionLoadingId === item._id}
                           onClick={() => setConfirmDeleteUser(item)}
@@ -461,6 +491,45 @@ function AdminUsersPanel({
                 {actionLoadingId === confirmDeleteUser._id
                   ? "Deleting..."
                   : "Delete User"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmMakeAdminUser && (
+        <div
+          className="admin-modal-overlay"
+          onClick={() => setConfirmMakeAdminUser(null)}
+        >
+          <div
+            className="admin-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3>Promote to Admin</h3>
+            <p>
+              Are you sure you want to make{" "}
+              <strong>{confirmMakeAdminUser.name}</strong> (
+              {confirmMakeAdminUser.email}) an <strong>Admin</strong>? They
+              will gain full administrative access.
+            </p>
+            <div className="admin-modal-actions">
+              <button
+                type="button"
+                className="admin-modal-cancel"
+                onClick={() => setConfirmMakeAdminUser(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="admin-modal-confirm"
+                disabled={actionLoadingId === confirmMakeAdminUser._id}
+                onClick={handleMakeAdmin}
+              >
+                {actionLoadingId === confirmMakeAdminUser._id
+                  ? "Promoting..."
+                  : "Make Admin"}
               </button>
             </div>
           </div>

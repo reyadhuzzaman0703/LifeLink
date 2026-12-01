@@ -11,6 +11,7 @@ import {
   getAllUsers,
   updateUserStatus,
   deleteUser,
+  updateUserRole,
 } from "../controllers/adminUserController.js";
 
 import {
@@ -50,6 +51,13 @@ router.patch(
   protect,
   adminOnly,
   updateUserStatus
+);
+
+router.patch(
+  "/users/:id/role",
+  protect,
+  adminOnly,
+  updateUserRole
 );
 
 router.delete(
