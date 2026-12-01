@@ -1,6 +1,7 @@
 
 import mongoose from "mongoose";
 import EmergencyBulletin from "../models/EmergencyBulletin.js";
+import EmergencyBulletinResponse from "../models/EmergencyBulletinResponse.js";
 import { sendEmergencyBulletinNotifications } from "../services/emergencyBulletinNotificationService.js";
 
 const ONE_HOUR = 60 * 60 * 1000;
@@ -190,12 +191,32 @@ export const getActiveEmergencyBulletins = async (req, res) => {
     })
       .populate("createdBy", "name")
       .populate("updatedBy", "name")
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const bulletinIds = bulletins.map((b) => b._id);
+    const responses = await EmergencyBulletinResponse.find({
+      bulletin: { $in: bulletinIds },
+    })
+      .select("bulletin hospitalId donor bloodGroup status respondedAt arrivedAt")
+      .lean();
+
+    const responsesByBulletin = new Map();
+    for (const r of responses) {
+      const key = r.bulletin.toString();
+      if (!responsesByBulletin.has(key)) responsesByBulletin.set(key, []);
+      responsesByBulletin.get(key).push(r);
+    }
+
+    const enrichedBulletins = bulletins.map((b) => ({
+      ...b,
+      responses: responsesByBulletin.get(b._id.toString()) || [],
+    }));
 
     return res.status(200).json({
       success: true,
-      count: bulletins.length,
-      bulletins,
+      count: enrichedBulletins.length,
+      bulletins: enrichedBulletins,
     });
   } catch (error) {
     return res.status(500).json({
@@ -218,7 +239,8 @@ export const getEmergencyBulletinDetails = async (req, res) => {
 
     const bulletin = await EmergencyBulletin.findById(id)
       .populate("createdBy", "name")
-      .populate("updatedBy", "name");
+      .populate("updatedBy", "name")
+      .lean();
 
     if (!bulletin) {
       return res.status(404).json({
@@ -227,9 +249,18 @@ export const getEmergencyBulletinDetails = async (req, res) => {
       });
     }
 
+    const responses = await EmergencyBulletinResponse.find({
+      bulletin: id,
+    })
+      .select("bulletin hospitalId donor bloodGroup status respondedAt arrivedAt")
+      .lean();
+
     return res.status(200).json({
       success: true,
-      bulletin,
+      bulletin: {
+        ...bulletin,
+        responses,
+      },
     });
   } catch (error) {
     return res.status(500).json({
