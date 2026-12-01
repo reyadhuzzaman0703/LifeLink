@@ -17,8 +17,13 @@ const createEmailVerification = async (user) => {
 
   await user.save();
 
+  const frontendBaseUrl =
+    process.env.FRONTEND_URL ||
+    process.env.CLIENT_URL ||
+    "http://localhost:5173";
+
   const verificationLink =
-    `${process.env.FRONTEND_URL}/verify-email?token=${verificationToken}`;
+    `${frontendBaseUrl}/verify-email?token=${verificationToken}`;
 
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 30px; background: #f5f5f5;">
