@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "../../services/api";
+import StatusBar from "./AdminStatusBar";
+import { formatNumber } from "./adminChartUtils";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
@@ -14,6 +16,7 @@ function AdminUsersPanel({
   onDataChanged,
 }) {
   const [users, setUsers] = useState([]);
+  const [summary, setSummary] = useState(null);
   const [pagination, setPagination] = useState({
     totalUsers: 0,
     currentPage: 1,
@@ -51,6 +54,7 @@ function AdminUsersPanel({
         params: buildParams(),
       });
       setUsers(response.data.users || []);
+      setSummary(response.data.summary || null);
       setPagination(
         response.data.pagination || {
           totalUsers: 0,
@@ -75,6 +79,7 @@ function AdminUsersPanel({
         });
         if (!cancelled) {
           setUsers(response.data.users || []);
+          setSummary(response.data.summary || null);
           setPagination(
             response.data.pagination || {
               totalUsers: 0,
@@ -134,8 +139,105 @@ function AdminUsersPanel({
     }
   };
 
+  const totalUsersSummary = summary?.total || 0;
+  const bgList = summary?.bloodGroups || [];
+  const maxBgCount = Math.max(1, ...bgList.map((b) => Number(b.total || 0)));
+
   return (
     <div className="admin-panel-section">
+      {summary && (
+        <section className="admin-charts-grid">
+          <div className="admin-chart-card">
+            <div className="admin-chart-heading">
+              <div>
+                <h3>User Status & Availability</h3>
+                <p>Account status and donor readiness</p>
+              </div>
+              <span className="admin-chart-total">
+                {formatNumber(totalUsersSummary)}
+              </span>
+            </div>
+
+            <div className="admin-user-chart">
+              <StatusBar
+                label="Active Users"
+                value={summary.active}
+                total={totalUsersSummary}
+                color="#22c55e"
+              />
+              <StatusBar
+                label="Blocked Users"
+                value={summary.blocked}
+                total={totalUsersSummary}
+                color="#ef4444"
+              />
+              <StatusBar
+                label="Available Donors"
+                value={summary.availableDonors}
+                total={totalUsersSummary}
+                color="#3b82f6"
+              />
+            </div>
+          </div>
+
+          <div className="admin-chart-card">
+            <div className="admin-chart-heading">
+              <div>
+                <h3>Users by Blood Group</h3>
+                <p>Click a blood group to filter the user list</p>
+              </div>
+              {bloodGroup && (
+                <button
+                  type="button"
+                  className="admin-action-btn warn"
+                  onClick={() => {
+                    setBloodGroup("");
+                    setPage(1);
+                  }}
+                >
+                  Clear ({bloodGroup})
+                </button>
+              )}
+            </div>
+
+            <div className="admin-bloodgroup-chart admin-bloodgroup-compact">
+              {bgList.map((item) => {
+                const count = Number(item.total || 0);
+                const heightPct =
+                  count > 0
+                    ? Math.max(10, Math.round((count / maxBgCount) * 100))
+                    : 4;
+                const isSelected = bloodGroup === item.bloodGroup;
+
+                return (
+                  <button
+                    type="button"
+                    key={item.bloodGroup}
+                    className={`admin-bg-bar-col ${
+                      isSelected ? "is-selected" : ""
+                    }`}
+                    onClick={() => {
+                      setBloodGroup(isSelected ? "" : item.bloodGroup);
+                      setPage(1);
+                    }}
+                    title={`${item.bloodGroup}: ${count} users (${item.available} available)`}
+                  >
+                    <span className="admin-bg-count">{formatNumber(count)}</span>
+                    <div className="admin-bg-track admin-bg-track-sm">
+                      <div
+                        className="admin-bg-fill"
+                        style={{ height: `${heightPct}%` }}
+                      />
+                    </div>
+                    <span className="admin-bg-label">{item.bloodGroup}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
       <div className="admin-panel-toolbar">
         <div className="admin-panel-title">
           <h3>Registered Users</h3>

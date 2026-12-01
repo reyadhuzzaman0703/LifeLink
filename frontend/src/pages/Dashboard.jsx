@@ -9,14 +9,23 @@ import Profile from "./Profile";
 import DonorNotifications from "./DonorNotifications";
 import AdminDashboard from "./AdminDashboard";
 import AdminCreateBulletin from "./AdminCreateBulletin";
+import AdminUsersPanel from "../components/admin/AdminUsersPanel";
+import AdminDonationsPanel from "../components/admin/AdminDonationsPanel";
+import AdminBloodRequestsPanel from "../components/admin/AdminBloodRequestsPanel";
+import AdminBulletinsPanel from "../components/admin/AdminBulletinsPanel";
 import EmergencyBulletin from "../components/EmergencyBulletin";
 import "./DashboardFeed.css";
 import "../components/Dashboard.css";
+import "./AdminDashboard.css";
 
 function Dashboard({ user, onLogout, onUserUpdate }) {
   const [activeSection, setActiveSection] = useState(() =>
     user?.role === "admin" ? "admin" : "overview"
   );
+  const [adminUserFilter, setAdminUserFilter] = useState({
+    bloodGroup: "",
+    availableOnly: false,
+  });
 
   const [requests, setRequests] = useState([]);
   const [requestsLoading, setRequestsLoading] = useState(true);
@@ -310,13 +319,23 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     emergency: "Emergency",
   };
 
+  const handleNavigate = (section, options = {}) => {
+    if (section === "admin-users") {
+      setAdminUserFilter({
+        bloodGroup: options.bloodGroup || "",
+        availableOnly: Boolean(options.availableOnly),
+      });
+    }
+    setActiveSection(section);
+  };
+
   return (
     <div className="dashboard-layout">
       <DashboardSidebar
         user={user}
         onLogout={onLogout}
         activeSection={activeSection}
-        onNavigate={setActiveSection}
+        onNavigate={(section) => handleNavigate(section)}
       />
 
       <main className="dashboard-main">
@@ -327,7 +346,28 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
         />
 
         {activeSection === "admin" && user?.role === "admin" ? (
-          <AdminDashboard user={user} />
+          <AdminDashboard user={user} onNavigate={handleNavigate} />
+        ) : activeSection === "admin-users" && user?.role === "admin" ? (
+          <div className="admin-dashboard">
+            <AdminUsersPanel
+              key={`${adminUserFilter.bloodGroup}-${adminUserFilter.availableOnly}`}
+              initialBloodGroup={adminUserFilter.bloodGroup}
+              initialAvailableOnly={adminUserFilter.availableOnly}
+            />
+          </div>
+        ) : activeSection === "admin-donations" && user?.role === "admin" ? (
+          <div className="admin-dashboard">
+            <AdminDonationsPanel />
+          </div>
+        ) : activeSection === "admin-blood-requests" &&
+          user?.role === "admin" ? (
+          <div className="admin-dashboard">
+            <AdminBloodRequestsPanel />
+          </div>
+        ) : activeSection === "admin-bulletins" && user?.role === "admin" ? (
+          <div className="admin-dashboard">
+            <AdminBulletinsPanel />
+          </div>
         ) : activeSection === "create-bulletin" && user?.role === "admin" ? (
           <AdminCreateBulletin
             user={user}

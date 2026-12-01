@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "../../services/api";
+import StatusBar from "./AdminStatusBar";
+import { formatNumber, getPercentage } from "./adminChartUtils";
 
 function formatDateTime(dateString) {
   if (!dateString) return "—";
@@ -8,6 +10,7 @@ function formatDateTime(dateString) {
 
 function AdminBulletinsPanel({ onDataChanged }) {
   const [bulletins, setBulletins] = useState([]);
+  const [summary, setSummary] = useState(null);
   const [pagination, setPagination] = useState({
     totalBulletins: 0,
     currentPage: 1,
@@ -36,6 +39,7 @@ function AdminBulletinsPanel({ onDataChanged }) {
         params: buildParams(),
       });
       setBulletins(response.data.bulletins || []);
+      setSummary(response.data.summary || null);
       setPagination(
         response.data.pagination || {
           totalBulletins: 0,
@@ -62,6 +66,7 @@ function AdminBulletinsPanel({ onDataChanged }) {
         });
         if (!cancelled) {
           setBulletins(response.data.bulletins || []);
+          setSummary(response.data.summary || null);
           setPagination(
             response.data.pagination || {
               totalBulletins: 0,
@@ -125,8 +130,63 @@ function AdminBulletinsPanel({ onDataChanged }) {
     }
   };
 
+  const totalBulletinsSummary = summary?.total || 0;
+
   return (
     <div className="admin-panel-section">
+      {summary && (
+        <section className="admin-charts-grid">
+          <div className="admin-chart-card">
+            <div className="admin-chart-heading">
+              <div>
+                <h3>Bulletin Status Overview</h3>
+                <p>Active versus closed emergency bulletins</p>
+              </div>
+              <span className="admin-chart-total">
+                {formatNumber(totalBulletinsSummary)}
+              </span>
+            </div>
+
+            <div className="admin-user-chart">
+              <StatusBar
+                label="Active Bulletins"
+                value={summary.active}
+                total={totalBulletinsSummary}
+                color="#ef4444"
+              />
+              <StatusBar
+                label="Closed Bulletins"
+                value={summary.closed}
+                total={totalBulletinsSummary}
+                color="#22c55e"
+              />
+            </div>
+          </div>
+
+          <div className="admin-chart-card">
+            <div className="admin-chart-heading">
+              <div>
+                <h3>Emergency Impact</h3>
+                <p>Summary of reported emergency bulletins</p>
+              </div>
+            </div>
+
+            <div className="admin-user-summary">
+              <div>
+                <span>Active rate</span>
+                <strong>
+                  {getPercentage(summary.active, totalBulletinsSummary)}%
+                </strong>
+              </div>
+              <div>
+                <span>Total injured reported</span>
+                <strong>{formatNumber(summary.totalInjured)}</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       <div className="admin-panel-toolbar">
         <div className="admin-panel-title">
           <h3>Emergency Bulletins</h3>

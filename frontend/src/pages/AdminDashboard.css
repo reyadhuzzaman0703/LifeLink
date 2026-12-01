@@ -780,9 +780,23 @@
   transition: border-color 0.2s ease, transform 0.2s ease;
 }
 
-.admin-bg-bar-col:hover {
+.admin-bg-bar-col:hover,
+.admin-bg-bar-col.is-selected {
   border-color: #ef4444;
   transform: translateY(-2px);
+}
+
+.admin-bg-bar-col.is-selected {
+  background: rgba(220, 38, 38, 0.14);
+}
+
+.admin-bloodgroup-compact {
+  gap: 8px;
+}
+
+.admin-bg-track-sm {
+  width: 22px;
+  height: 92px;
 }
 
 .admin-bg-count {

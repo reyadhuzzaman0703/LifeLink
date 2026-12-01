@@ -93,11 +93,51 @@ function DashboardSidebar({
 
             <button
               className={`sidebar-nav-item ${
+                activeSection === "admin-users" ? "active" : ""
+              }`}
+              onClick={() => onNavigate("admin-users")}
+            >
+              <span className="sidebar-nav-icon">♙</span>
+              <span>User List</span>
+            </button>
+
+            <button
+              className={`sidebar-nav-item ${
+                activeSection === "admin-donations" ? "active" : ""
+              }`}
+              onClick={() => onNavigate("admin-donations")}
+            >
+              <span className="sidebar-nav-icon">♡</span>
+              <span>Donation List</span>
+            </button>
+
+            <button
+              className={`sidebar-nav-item ${
+                activeSection === "admin-blood-requests" ? "active" : ""
+              }`}
+              onClick={() => onNavigate("admin-blood-requests")}
+            >
+              <span className="sidebar-nav-icon">✚</span>
+              <span>Blood Request List</span>
+            </button>
+
+            <button
+              className={`sidebar-nav-item ${
+                activeSection === "admin-bulletins" ? "active" : ""
+              }`}
+              onClick={() => onNavigate("admin-bulletins")}
+            >
+              <span className="sidebar-nav-icon">⚠</span>
+              <span>Emergency Bulletin List</span>
+            </button>
+
+            <button
+              className={`sidebar-nav-item ${
                 activeSection === "create-bulletin" ? "active" : ""
               }`}
               onClick={() => onNavigate("create-bulletin")}
             >
-              <span className="sidebar-nav-icon">✚</span>
+              <span className="sidebar-nav-icon">✎</span>
               <span>Create Bulletin</span>
             </button>
           </>

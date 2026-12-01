@@ -30,6 +30,26 @@ const sectionDetails = {
     title: "Admin Panel",
     subtitle: "Manage and monitor the LifeLink platform.",
   },
+  "admin-users": {
+    title: "User List",
+    subtitle: "View, filter, block, or remove registered users.",
+  },
+  "admin-donations": {
+    title: "Donation List",
+    subtitle: "Monitor and manage all blood donation records.",
+  },
+  "admin-blood-requests": {
+    title: "Blood Request List",
+    subtitle: "Track and manage all blood requests.",
+  },
+  "admin-bulletins": {
+    title: "Emergency Bulletin List",
+    subtitle: "Manage active and closed emergency bulletins.",
+  },
+  "create-bulletin": {
+    title: "Create Bulletin",
+    subtitle: "Publish a new emergency blood bulletin.",
+  },
 };
 
 function DashboardHeader({ user, activeSection }) {

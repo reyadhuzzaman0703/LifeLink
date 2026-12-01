@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "../../services/api";
+import StatusBar from "./AdminStatusBar";
+import { buildConicGradient, formatNumber } from "./adminChartUtils";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
@@ -10,6 +12,7 @@ function formatDateTime(dateString) {
 
 function AdminDonationsPanel({ onDataChanged }) {
   const [donations, setDonations] = useState([]);
+  const [summary, setSummary] = useState(null);
   const [pagination, setPagination] = useState({
     totalDonations: 0,
     currentPage: 1,
@@ -42,6 +45,7 @@ function AdminDonationsPanel({ onDataChanged }) {
         params: buildParams(),
       });
       setDonations(response.data.donations || []);
+      setSummary(response.data.summary || null);
       setPagination(
         response.data.pagination || {
           totalDonations: 0,
@@ -66,6 +70,7 @@ function AdminDonationsPanel({ onDataChanged }) {
         });
         if (!cancelled) {
           setDonations(response.data.donations || []);
+          setSummary(response.data.summary || null);
           setPagination(
             response.data.pagination || {
               totalDonations: 0,
@@ -113,8 +118,88 @@ function AdminDonationsPanel({ onDataChanged }) {
     }
   };
 
+  const donationStatuses = summary
+    ? [
+        { label: "Confirmed", value: summary.confirmed, color: "#22c55e" },
+        { label: "Pending", value: summary.pending, color: "#f59e0b" },
+        { label: "Declined", value: summary.declined, color: "#ef4444" },
+        { label: "Expired", value: summary.expired, color: "#64748b" },
+      ]
+    : [];
+  const totalSummaryDonations = donationStatuses.reduce(
+    (sum, item) => sum + Number(item.value || 0),
+    0
+  );
+
   return (
     <div className="admin-panel-section">
+      {summary && (
+        <section className="admin-charts-grid">
+          <div className="admin-chart-card">
+            <div className="admin-chart-heading">
+              <div>
+                <h3>Donation Status</h3>
+                <p>Breakdown of all donation confirmations</p>
+              </div>
+              <span className="admin-chart-total">
+                {formatNumber(totalSummaryDonations)}
+              </span>
+            </div>
+
+            <div className="admin-request-chart">
+              <div
+                className="admin-request-donut"
+                style={{
+                  background: buildConicGradient(
+                    donationStatuses,
+                    totalSummaryDonations
+                  ),
+                }}
+              >
+                <div className="admin-donut-center">
+                  <strong>{formatNumber(totalSummaryDonations)}</strong>
+                  <span>Donations</span>
+                </div>
+              </div>
+
+              <div className="admin-chart-legend">
+                {donationStatuses.map((item) => (
+                  <div className="admin-legend-item" key={item.label}>
+                    <span
+                      className="admin-legend-dot"
+                      style={{ background: item.color }}
+                    />
+                    <span>{item.label}</span>
+                    <strong>{formatNumber(item.value)}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="admin-chart-card">
+            <div className="admin-chart-heading">
+              <div>
+                <h3>Donation Outcomes</h3>
+                <p>Confirmed versus pending and closed records</p>
+              </div>
+            </div>
+
+            <div className="admin-user-chart">
+              {donationStatuses.map((item) => (
+                <StatusBar
+                  key={item.label}
+                  label={item.label}
+                  value={item.value}
+                  total={totalSummaryDonations}
+                  color={item.color}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       <div className="admin-panel-toolbar">
         <div className="admin-panel-title">
           <h3>Donation List</h3>

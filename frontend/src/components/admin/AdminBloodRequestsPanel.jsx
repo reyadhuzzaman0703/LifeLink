@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "../../services/api";
+import StatusBar from "./AdminStatusBar";
+import {
+  buildConicGradient,
+  formatNumber,
+  getPercentage,
+} from "./adminChartUtils";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
@@ -10,6 +16,7 @@ function formatDateTime(dateString) {
 
 function AdminBloodRequestsPanel({ onDataChanged }) {
   const [requests, setRequests] = useState([]);
+  const [summary, setSummary] = useState(null);
   const [pagination, setPagination] = useState({
     totalRequests: 0,
     currentPage: 1,
@@ -44,6 +51,7 @@ function AdminBloodRequestsPanel({ onDataChanged }) {
         params: buildParams(),
       });
       setRequests(response.data.requests || []);
+      setSummary(response.data.summary || null);
       setPagination(
         response.data.pagination || {
           totalRequests: 0,
@@ -70,6 +78,7 @@ function AdminBloodRequestsPanel({ onDataChanged }) {
         });
         if (!cancelled) {
           setRequests(response.data.requests || []);
+          setSummary(response.data.summary || null);
           setPagination(
             response.data.pagination || {
               totalRequests: 0,
@@ -117,8 +126,105 @@ function AdminBloodRequestsPanel({ onDataChanged }) {
     }
   };
 
+  const requestStatuses = summary
+    ? [
+        { label: "Active", value: summary.active, color: "#ef4444" },
+        { label: "Fulfilled", value: summary.fulfilled, color: "#22c55e" },
+        { label: "Cancelled", value: summary.cancelled, color: "#f59e0b" },
+        { label: "Expired", value: summary.expired, color: "#64748b" },
+      ]
+    : [];
+  const totalSummaryRequests = requestStatuses.reduce(
+    (sum, item) => sum + Number(item.value || 0),
+    0
+  );
+
   return (
     <div className="admin-panel-section">
+      {summary && (
+        <section className="admin-charts-grid">
+          <div className="admin-chart-card">
+            <div className="admin-chart-heading">
+              <div>
+                <h3>Blood Request Status</h3>
+                <p>Distribution across all blood requests</p>
+              </div>
+              <span className="admin-chart-total">
+                {formatNumber(totalSummaryRequests)}
+              </span>
+            </div>
+
+            <div className="admin-request-chart">
+              <div
+                className="admin-request-donut"
+                style={{
+                  background: buildConicGradient(
+                    requestStatuses,
+                    totalSummaryRequests
+                  ),
+                }}
+              >
+                <div className="admin-donut-center">
+                  <strong>{formatNumber(totalSummaryRequests)}</strong>
+                  <span>Requests</span>
+                </div>
+              </div>
+
+              <div className="admin-chart-legend">
+                {requestStatuses.map((item) => (
+                  <div className="admin-legend-item" key={item.label}>
+                    <span
+                      className="admin-legend-dot"
+                      style={{ background: item.color }}
+                    />
+                    <span>{item.label}</span>
+                    <strong>{formatNumber(item.value)}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="admin-chart-card">
+            <div className="admin-chart-heading">
+              <div>
+                <h3>Urgency & Units</h3>
+                <p>
+                  {formatNumber(summary.confirmedUnits)} of{" "}
+                  {formatNumber(summary.requestedUnits)} units confirmed (
+                  {getPercentage(
+                    summary.confirmedUnits,
+                    summary.requestedUnits
+                  )}
+                  %)
+                </p>
+              </div>
+            </div>
+
+            <div className="admin-user-chart">
+              <StatusBar
+                label="Emergency"
+                value={summary.emergency}
+                total={totalSummaryRequests}
+                color="#ef4444"
+              />
+              <StatusBar
+                label="Urgent"
+                value={summary.urgent}
+                total={totalSummaryRequests}
+                color="#f59e0b"
+              />
+              <StatusBar
+                label="Normal"
+                value={summary.normal}
+                total={totalSummaryRequests}
+                color="#3b82f6"
+              />
+            </div>
+          </div>
+        </section>
+      )}
+
       <div className="admin-panel-toolbar">
         <div className="admin-panel-title">
           <h3>Blood Requests</h3>

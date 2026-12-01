@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "../services/api";
-import AdminUsersPanel from "../components/admin/AdminUsersPanel";
-import AdminDonationsPanel from "../components/admin/AdminDonationsPanel";
-import AdminBloodRequestsPanel from "../components/admin/AdminBloodRequestsPanel";
-import AdminBulletinsPanel from "../components/admin/AdminBulletinsPanel";
 import "./AdminDashboard.css";
 
 const DEFAULT_BLOOD_GROUPS = [
@@ -49,16 +45,13 @@ function StatCard({
   subtitle,
   icon,
   accent,
-  active,
   onClick,
   actionLabel = "View",
 }) {
   return (
     <button
       type="button"
-      className={`admin-stat-card admin-stat-card-clickable ${accent || ""} ${
-        active ? "is-active" : ""
-      }`}
+      className={`admin-stat-card admin-stat-card-clickable ${accent || ""}`}
       onClick={onClick}
     >
       <div className="admin-stat-card-top">
@@ -122,7 +115,7 @@ function BloodGroupChart({ bloodGroups, onSelectBloodGroup }) {
           <h3>Registered Blood Groups</h3>
           <p>
             Distribution of registered users by blood group (click a group to
-            filter users)
+            view matching users)
           </p>
         </div>
 
@@ -183,17 +176,11 @@ function BloodGroupChart({ bloodGroups, onSelectBloodGroup }) {
   );
 }
 
-function AdminDashboard({ user }) {
+function AdminDashboard({ user, onNavigate }) {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
-
-  const [activeTab, setActiveTab] = useState("overview");
-  const [userFilterPreset, setUserFilterPreset] = useState({
-    bloodGroup: "",
-    availableOnly: false,
-  });
 
   const fetchStats = useCallback(async (isRefresh = false) => {
     try {
@@ -249,11 +236,6 @@ function AdminDashboard({ user }) {
       cancelled = true;
     };
   }, []);
-
-  const openUsersTab = (bloodGroup = "", availableOnly = false) => {
-    setUserFilterPreset({ bloodGroup, availableOnly });
-    setActiveTab("users");
-  };
 
   if (loading) {
     return (
@@ -352,8 +334,7 @@ function AdminDashboard({ user }) {
         <div>
           <h2>Platform Overview</h2>
           <p>
-            Click any card below to inspect and manage users, donations, or
-            requests
+            Tap any card below to open its management list and charts
           </p>
         </div>
 
@@ -378,9 +359,8 @@ function AdminDashboard({ user }) {
           )} blocked`}
           icon="♙"
           accent="admin-card-red"
-          active={activeTab === "users" && !userFilterPreset.availableOnly}
-          onClick={() => openUsersTab("", false)}
-          actionLabel="Manage"
+          onClick={() => onNavigate?.("admin-users")}
+          actionLabel="View Users"
         />
 
         <StatCard
@@ -389,9 +369,8 @@ function AdminDashboard({ user }) {
           subtitle={`${formatNumber(donors.total)} registered donors`}
           icon="♥"
           accent="admin-card-green"
-          active={activeTab === "users" && userFilterPreset.availableOnly}
-          onClick={() => openUsersTab("", true)}
-          actionLabel="Filter"
+          onClick={() => onNavigate?.("admin-users", { availableOnly: true })}
+          actionLabel="View Donors"
         />
 
         <StatCard
@@ -400,9 +379,8 @@ function AdminDashboard({ user }) {
           subtitle={`${formatNumber(requests.active)} currently active`}
           icon="✚"
           accent="admin-card-orange"
-          active={activeTab === "blood-requests"}
-          onClick={() => setActiveTab("blood-requests")}
-          actionLabel="Manage"
+          onClick={() => onNavigate?.("admin-blood-requests")}
+          actionLabel="View List"
         />
 
         <StatCard
@@ -413,8 +391,7 @@ function AdminDashboard({ user }) {
           )} confirmed records`}
           icon="♡"
           accent="admin-card-purple"
-          active={activeTab === "donations"}
-          onClick={() => setActiveTab("donations")}
+          onClick={() => onNavigate?.("admin-donations")}
           actionLabel="View List"
         />
 
@@ -424,8 +401,7 @@ function AdminDashboard({ user }) {
           subtitle={`${formatNumber(units.remaining)} units still needed`}
           icon="◉"
           accent="admin-card-blue"
-          active={false}
-          onClick={() => setActiveTab("blood-requests")}
+          onClick={() => onNavigate?.("admin-blood-requests")}
           actionLabel="Inspect"
         />
 
@@ -435,258 +411,178 @@ function AdminDashboard({ user }) {
           subtitle={`${formatNumber(bulletins.total)} total bulletins`}
           icon="⚠"
           accent="admin-card-red"
-          active={activeTab === "bulletins"}
-          onClick={() => setActiveTab("bulletins")}
-          actionLabel="Manage"
+          onClick={() => onNavigate?.("admin-bulletins")}
+          actionLabel="View List"
         />
       </section>
 
-      <nav className="admin-tabs-bar" aria-label="Admin sections">
-        <button
-          type="button"
-          className={`admin-tab-btn ${
-            activeTab === "overview" ? "active" : ""
-          }`}
-          onClick={() => setActiveTab("overview")}
-        >
-          Statistics & Charts
-        </button>
+      <BloodGroupChart
+        bloodGroups={bloodGroups}
+        onSelectBloodGroup={(bg) =>
+          onNavigate?.("admin-users", { bloodGroup: bg })
+        }
+      />
 
-        <button
-          type="button"
-          className={`admin-tab-btn ${activeTab === "users" ? "active" : ""}`}
-          onClick={() => openUsersTab("", false)}
-        >
-          All Users ({formatNumber(users.total)})
-        </button>
+      <section className="admin-charts-grid">
+        <div className="admin-chart-card">
+          <div className="admin-chart-heading">
+            <div>
+              <h3>Blood Request Status</h3>
+              <p>Distribution of all blood requests</p>
+            </div>
 
-        <button
-          type="button"
-          className={`admin-tab-btn ${
-            activeTab === "donations" ? "active" : ""
-          }`}
-          onClick={() => setActiveTab("donations")}
-        >
-          Donation List
-        </button>
+            <span className="admin-chart-total">
+              {formatNumber(requestTotal)}
+            </span>
+          </div>
 
-        <button
-          type="button"
-          className={`admin-tab-btn ${
-            activeTab === "blood-requests" ? "active" : ""
-          }`}
-          onClick={() => setActiveTab("blood-requests")}
-        >
-          Blood Requests ({formatNumber(requests.total)})
-        </button>
-
-        <button
-          type="button"
-          className={`admin-tab-btn ${
-            activeTab === "bulletins" ? "active" : ""
-          }`}
-          onClick={() => setActiveTab("bulletins")}
-        >
-          Emergency Bulletins ({formatNumber(bulletins.total)})
-        </button>
-      </nav>
-
-      {activeTab === "overview" && (
-        <>
-          <BloodGroupChart
-            bloodGroups={bloodGroups}
-            onSelectBloodGroup={(bg) => openUsersTab(bg, false)}
-          />
-
-          <section className="admin-charts-grid">
-            <div className="admin-chart-card">
-              <div className="admin-chart-heading">
-                <div>
-                  <h3>Blood Request Status</h3>
-                  <p>Distribution of all blood requests</p>
-                </div>
-
-                <span className="admin-chart-total">
-                  {formatNumber(requestTotal)}
-                </span>
-              </div>
-
-              <div className="admin-request-chart">
-                <div
-                  className="admin-request-donut"
-                  style={{
-                    background: buildConicGradient(
-                      requestStatuses,
-                      requestTotal
-                    ),
-                  }}
-                >
-                  <div className="admin-donut-center">
-                    <strong>{formatNumber(requestTotal)}</strong>
-                    <span>Requests</span>
-                  </div>
-                </div>
-
-                <div className="admin-chart-legend">
-                  {requestStatuses.map((item) => (
-                    <div className="admin-legend-item" key={item.label}>
-                      <span
-                        className="admin-legend-dot"
-                        style={{ background: item.color }}
-                      />
-
-                      <span>{item.label}</span>
-                      <strong>{formatNumber(item.value)}</strong>
-                    </div>
-                  ))}
-                </div>
+          <div className="admin-request-chart">
+            <div
+              className="admin-request-donut"
+              style={{
+                background: buildConicGradient(requestStatuses, requestTotal),
+              }}
+            >
+              <div className="admin-donut-center">
+                <strong>{formatNumber(requestTotal)}</strong>
+                <span>Requests</span>
               </div>
             </div>
 
-            <div className="admin-chart-card">
-              <div className="admin-chart-heading">
-                <div>
-                  <h3>User Activity</h3>
-                  <p>Active and blocked account overview</p>
-                </div>
-
-                <span className="admin-chart-total">
-                  {formatNumber(userTotal)}
-                </span>
-              </div>
-
-              <div className="admin-user-chart">
-                {userStatuses.map((item) => (
-                  <StatusBar
-                    key={item.label}
-                    label={item.label}
-                    value={item.value}
-                    total={userTotal}
-                    color={item.color}
+            <div className="admin-chart-legend">
+              {requestStatuses.map((item) => (
+                <div className="admin-legend-item" key={item.label}>
+                  <span
+                    className="admin-legend-dot"
+                    style={{ background: item.color }}
                   />
-                ))}
 
-                <div className="admin-user-summary">
-                  <div>
-                    <span>Active rate</span>
-                    <strong>{getPercentage(users.active, userTotal)}%</strong>
-                  </div>
-
-                  <div>
-                    <span>Blocked rate</span>
-                    <strong>{getPercentage(users.blocked, userTotal)}%</strong>
-                  </div>
+                  <span>{item.label}</span>
+                  <strong>{formatNumber(item.value)}</strong>
                 </div>
-              </div>
+              ))}
             </div>
-          </section>
+          </div>
+        </div>
 
-          <section className="admin-bottom-grid">
-            <div className="admin-chart-card admin-units-card">
-              <div className="admin-chart-heading">
-                <div>
-                  <h3>Blood Units Overview</h3>
-                  <p>Requested versus confirmed blood units</p>
-                </div>
-              </div>
-
-              <div className="admin-units-progress">
-                <div className="admin-units-numbers">
-                  <div>
-                    <span>Requested</span>
-                    <strong>{formatNumber(requestedUnits)}</strong>
-                  </div>
-
-                  <div>
-                    <span>Confirmed</span>
-                    <strong className="admin-confirmed-number">
-                      {formatNumber(confirmedUnits)}
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="admin-units-track">
-                  <div
-                    className="admin-units-fill"
-                    style={{
-                      width: `${getPercentage(
-                        confirmedUnits,
-                        requestedUnits
-                      )}%`,
-                    }}
-                  />
-                </div>
-
-                <div className="admin-units-footer">
-                  <span>
-                    {getPercentage(confirmedUnits, requestedUnits)}% fulfilled
-                  </span>
-
-                  <span>{formatNumber(remainingUnits)} units remaining</span>
-                </div>
-              </div>
+        <div className="admin-chart-card">
+          <div className="admin-chart-heading">
+            <div>
+              <h3>User Activity</h3>
+              <p>Active and blocked account overview</p>
             </div>
 
-            <div className="admin-chart-card admin-platform-card">
-              <div className="admin-chart-heading">
-                <div>
-                  <h3>Platform Health</h3>
-                  <p>Current LifeLink activity</p>
-                </div>
+            <span className="admin-chart-total">
+              {formatNumber(userTotal)}
+            </span>
+          </div>
 
-                <span className="admin-health-indicator">● Live</span>
+          <div className="admin-user-chart">
+            {userStatuses.map((item) => (
+              <StatusBar
+                key={item.label}
+                label={item.label}
+                value={item.value}
+                total={userTotal}
+                color={item.color}
+              />
+            ))}
+
+            <div className="admin-user-summary">
+              <div>
+                <span>Active rate</span>
+                <strong>{getPercentage(users.active, userTotal)}%</strong>
               </div>
 
-              <div className="admin-health-list">
-                <div>
-                  <span className="admin-health-icon">♙</span>
-                  <span>Total registered users</span>
-                  <strong>{formatNumber(users.total)}</strong>
-                </div>
-
-                <div>
-                  <span className="admin-health-icon">♥</span>
-                  <span>Available donors</span>
-                  <strong>{formatNumber(donors.available)}</strong>
-                </div>
-
-                <div>
-                  <span className="admin-health-icon">✚</span>
-                  <span>Active blood requests</span>
-                  <strong>{formatNumber(requests.active)}</strong>
-                </div>
-
-                <div>
-                  <span className="admin-health-icon">⚠</span>
-                  <span>Active emergency bulletins</span>
-                  <strong>{formatNumber(bulletins.active)}</strong>
-                </div>
+              <div>
+                <span>Blocked rate</span>
+                <strong>{getPercentage(users.blocked, userTotal)}%</strong>
               </div>
             </div>
-          </section>
-        </>
-      )}
+          </div>
+        </div>
+      </section>
 
-      {activeTab === "users" && (
-        <AdminUsersPanel
-          key={`${userFilterPreset.bloodGroup}-${userFilterPreset.availableOnly}`}
-          initialBloodGroup={userFilterPreset.bloodGroup}
-          initialAvailableOnly={userFilterPreset.availableOnly}
-          onDataChanged={() => fetchStats(true)}
-        />
-      )}
+      <section className="admin-bottom-grid">
+        <div className="admin-chart-card admin-units-card">
+          <div className="admin-chart-heading">
+            <div>
+              <h3>Blood Units Overview</h3>
+              <p>Requested versus confirmed blood units</p>
+            </div>
+          </div>
 
-      {activeTab === "donations" && (
-        <AdminDonationsPanel onDataChanged={() => fetchStats(true)} />
-      )}
+          <div className="admin-units-progress">
+            <div className="admin-units-numbers">
+              <div>
+                <span>Requested</span>
+                <strong>{formatNumber(requestedUnits)}</strong>
+              </div>
 
-      {activeTab === "blood-requests" && (
-        <AdminBloodRequestsPanel onDataChanged={() => fetchStats(true)} />
-      )}
+              <div>
+                <span>Confirmed</span>
+                <strong className="admin-confirmed-number">
+                  {formatNumber(confirmedUnits)}
+                </strong>
+              </div>
+            </div>
 
-      {activeTab === "bulletins" && (
-        <AdminBulletinsPanel onDataChanged={() => fetchStats(true)} />
-      )}
+            <div className="admin-units-track">
+              <div
+                className="admin-units-fill"
+                style={{
+                  width: `${getPercentage(confirmedUnits, requestedUnits)}%`,
+                }}
+              />
+            </div>
+
+            <div className="admin-units-footer">
+              <span>
+                {getPercentage(confirmedUnits, requestedUnits)}% fulfilled
+              </span>
+
+              <span>{formatNumber(remainingUnits)} units remaining</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="admin-chart-card admin-platform-card">
+          <div className="admin-chart-heading">
+            <div>
+              <h3>Platform Health</h3>
+              <p>Current LifeLink activity</p>
+            </div>
+
+            <span className="admin-health-indicator">● Live</span>
+          </div>
+
+          <div className="admin-health-list">
+            <div>
+              <span className="admin-health-icon">♙</span>
+              <span>Total registered users</span>
+              <strong>{formatNumber(users.total)}</strong>
+            </div>
+
+            <div>
+              <span className="admin-health-icon">♥</span>
+              <span>Available donors</span>
+              <strong>{formatNumber(donors.available)}</strong>
+            </div>
+
+            <div>
+              <span className="admin-health-icon">✚</span>
+              <span>Active blood requests</span>
+              <strong>{formatNumber(requests.active)}</strong>
+            </div>
+
+            <div>
+              <span className="admin-health-icon">⚠</span>
+              <span>Active emergency bulletins</span>
+              <strong>{formatNumber(bulletins.active)}</strong>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
