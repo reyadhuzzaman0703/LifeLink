@@ -91,16 +91,16 @@ const bloodRequestSchema = new mongoose.Schema(
 
     currentRadiusKm: {
       type: Number,
-      default: 5,
+      default: 20,
       min: 5,
-      max: 20,
+      max: 40,
     },
 
     maxRadiusKm: {
       type: Number,
-      default: 20,
+      default: 40,
       min: 5,
-      max: 20,
+      max: 40,
     },
 
     searchStartedAt: {

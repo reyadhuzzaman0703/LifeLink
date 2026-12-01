@@ -3,6 +3,7 @@ import DonorNotification from "../models/DonorNotification.js";
 import User from "../models/User.js";
 import { findMatchingDonors } from "./donorMatchingService.js";
 import { sendPushNotification } from "./pushNotificationService.js";
+import { getHospitalCoordinates } from "./openRouteService.js";
 
 export const notifyNextDonor = async (bloodRequestId) => {
   const now = new Date();
@@ -28,25 +29,95 @@ export const notifyNextDonor = async (bloodRequestId) => {
     };
   }
 
-  const requester = await User.findById(bloodRequest.requester)
-    .select("locationPoint");
+  let targetLocationPoint = null;
 
   if (
-    !requester?.locationPoint ||
-    requester.locationPoint.type !== "Point" ||
-    !Array.isArray(requester.locationPoint.coordinates) ||
-    requester.locationPoint.coordinates.length !== 2
+    Number.isFinite(bloodRequest.hospitalCoordinates?.latitude) &&
+    Number.isFinite(bloodRequest.hospitalCoordinates?.longitude)
   ) {
+    targetLocationPoint = {
+      type: "Point",
+      coordinates: [
+        bloodRequest.hospitalCoordinates.longitude,
+        bloodRequest.hospitalCoordinates.latitude,
+      ],
+    };
+  } else {
+    const requester = await User.findById(bloodRequest.requester).select(
+      "locationPoint"
+    );
+
+    if (
+      requester?.locationPoint &&
+      requester.locationPoint.type === "Point" &&
+      Array.isArray(requester.locationPoint.coordinates) &&
+      requester.locationPoint.coordinates.length === 2
+    ) {
+      targetLocationPoint = requester.locationPoint;
+    }
+  }
+
+  if (!targetLocationPoint) {
+    const pinnedMatch = String(bloodRequest.hospital || "").match(
+      /\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/
+    );
+
+    if (pinnedMatch) {
+      const latitude = Number(pinnedMatch[1]);
+      const longitude = Number(pinnedMatch[2]);
+      targetLocationPoint = {
+        type: "Point",
+        coordinates: [longitude, latitude],
+      };
+      bloodRequest.hospitalCoordinates = { latitude, longitude };
+      await bloodRequest.save();
+    } else if (bloodRequest.hospital || bloodRequest.location) {
+      try {
+        const geocoded = await getHospitalCoordinates(
+          bloodRequest.hospital,
+          bloodRequest.location
+        );
+        if (
+          Number.isFinite(geocoded?.latitude) &&
+          Number.isFinite(geocoded?.longitude)
+        ) {
+          targetLocationPoint = {
+            type: "Point",
+            coordinates: [geocoded.longitude, geocoded.latitude],
+          };
+          bloodRequest.hospitalCoordinates = {
+            latitude: geocoded.latitude,
+            longitude: geocoded.longitude,
+          };
+          await bloodRequest.save();
+        }
+      } catch (geoError) {
+        console.error(
+          "Hospital geocode fallback failed:",
+          geoError.message
+        );
+      }
+    }
+  }
+
+  if (!targetLocationPoint) {
     return {
       success: false,
-      message: "Requester location point is missing",
+      message: "Requester or hospital location point is missing",
     };
+  }
+
+  if (bloodRequest.currentRadiusKm < 20) {
+    bloodRequest.currentRadiusKm = 20;
+  }
+  if ((bloodRequest.maxRadiusKm || 0) < 40) {
+    bloodRequest.maxRadiusKm = 40;
   }
 
   const matchingDonors = await findMatchingDonors({
     bloodGroup: bloodRequest.bloodGroup,
     requesterId: bloodRequest.requester,
-    requesterLocationPoint: requester.locationPoint,
+    requesterLocationPoint: targetLocationPoint,
   });
 
   const notifiedRecords = await DonorNotification.find({
@@ -65,10 +136,7 @@ export const notifyNextDonor = async (bloodRequestId) => {
   );
 
   if (!nextDonor) {
-    const retryInterval =
-      bloodRequest.urgency === "emergency"
-        ? 5 * 60 * 1000
-        : 60 * 60 * 1000;
+    const retryInterval = 3 * 60 * 1000;
 
     bloodRequest.nextDonorNotificationAt = new Date(
       now.getTime() + retryInterval

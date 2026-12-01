@@ -78,10 +78,7 @@ export const createBloodRequest = async (req, res) => {
 
     const now = new Date();
 
-    const radiusExpansionInterval =
-      requestUrgency === "emergency"
-        ? 5 * 60 * 1000
-        : 60 * 60 * 1000;
+    const radiusExpansionInterval = 3 * 60 * 1000;
 
     const nextRadiusExpansionAt = new Date(
       now.getTime() + radiusExpansionInterval
@@ -112,12 +109,19 @@ export const createBloodRequest = async (req, res) => {
       neededAt: requestDate,
       reason,
       urgency: requestUrgency,
-      currentRadiusKm: 5,
-      maxRadiusKm: 20,
+      currentRadiusKm: 20,
+      maxRadiusKm: 40,
       searchStartedAt: now,
       nextRadiusExpansionAt,
       nextDonorNotificationAt: now,
       searchStatus: "running",
+    });
+
+    notifyNextDonor(bloodRequest._id).catch((notifyError) => {
+      console.error(
+        "Initial donor notification error:",
+        notifyError.message
+      );
     });
 
     return res.status(201).json({

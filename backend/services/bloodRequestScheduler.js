@@ -73,21 +73,18 @@ const expandBloodRequestRadius = async () => {
     searchStatus: "running",
     neededAt: { $gt: now },
     nextRadiusExpansionAt: { $lte: now },
-    currentRadiusKm: { $lt: 20 },
+    currentRadiusKm: { $lt: 40 },
   });
 
   for (const request of requests) {
     const newRadius = Math.min(
-      request.currentRadiusKm + 5,
+      request.currentRadiusKm + 10,
       request.maxRadiusKm
     );
 
     request.currentRadiusKm = newRadius;
 
-    const interval =
-      request.urgency === "emergency"
-        ? 5 * 60 * 1000
-        : 60 * 60 * 1000;
+    const interval = 3 * 60 * 1000;
 
     request.nextRadiusExpansionAt =
       newRadius >= request.maxRadiusKm

@@ -2,6 +2,18 @@
 import User from "../models/User.js";
 import { getRouteMatrix } from "./openRouteService.js";
 
+const toRad = (deg) => (deg * Math.PI) / 180;
+
+const haversineKm = (lat1, lon1, lat2, lon2) => {
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+
 export const findMatchingDonors = async ({
   bloodGroup,
   requesterId,
@@ -42,7 +54,7 @@ export const findMatchingDonors = async ({
     locationPoint: {
       $near: {
         $geometry: requesterLocationPoint,
-        $maxDistance: 30000,
+        $maxDistance: 50000,
       },
     },
   }).select("name bloodGroup location locationPoint lastDonationDate");
@@ -60,11 +72,27 @@ export const findMatchingDonors = async ({
     })),
   ];
 
-  const routeData = await getRouteMatrix(coordinates);
+  let routeData = {
+    distances: donors.map(() => null),
+    durations: donors.map(() => null),
+  };
+
+  try {
+    routeData = await getRouteMatrix(coordinates);
+  } catch (err) {
+    console.error("Route matrix fallback to Haversine:", err.message);
+  }
 
   const matchedDonors = donors.map((donor, index) => {
-    const distance = routeData.distances[index];
-    const duration = routeData.durations[index];
+    const distance = routeData.distances?.[index] ?? null;
+    const duration = routeData.durations?.[index] ?? null;
+    const [donorLon, donorLat] = donor.locationPoint.coordinates;
+    const fallbackKm = haversineKm(
+      requesterLatitude,
+      requesterLongitude,
+      donorLat,
+      donorLon
+    );
 
     return {
       _id: donor._id,
@@ -73,7 +101,9 @@ export const findMatchingDonors = async ({
       location: donor.location,
       lastDonationDate: donor.lastDonationDate,
       roadDistanceKm:
-        distance !== null ? Number(distance.toFixed(2)) : null,
+        distance !== null
+          ? Number(distance.toFixed(2))
+          : Number(fallbackKm.toFixed(2)),
       estimatedTravelMinutes:
         duration !== null
           ? Number((duration / 60).toFixed(1))

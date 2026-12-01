@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import createEmailVerification from "../utils/createEmailVerification.js";
+import sendEmail from "../utils/sendEmail.js";
 
 const generateToken = (userId) => {
   return jwt.sign(
