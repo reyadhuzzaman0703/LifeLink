@@ -66,6 +66,32 @@ export const submitDonationConfirmation = async (req, res) => {
         );
       }
 
+      if (confirmation.deadline && confirmation.deadline <= new Date()) {
+        const expiredAt = new Date();
+        confirmation.status = "expired";
+        await confirmation.save({ session });
+
+        chat.status = "ended";
+        chat.endedAt = expiredAt;
+        await chat.save({ session });
+
+        await DonorNotification.findByIdAndUpdate(
+          confirmation.donorNotification,
+          {
+            $set: {
+              status: "expired",
+              chatEndedAt: expiredAt,
+            },
+          },
+          { session }
+        );
+
+        throw Object.assign(
+          new Error("Confirmation deadline has expired"),
+          { statusCode: 400 }
+        );
+      }
+
       const isDonor =
         confirmation.donor.toString() === req.user._id.toString();
 

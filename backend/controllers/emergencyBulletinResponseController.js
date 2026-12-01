@@ -170,3 +170,112 @@ export const respondToEmergencyBulletin = async (req, res) => {
     });
   }
 };
+
+export const markArrivedAtHospital = async (req, res) => {
+  try {
+    const { id, hospitalId } = req.params;
+    const { bloodGroup } = req.body;
+
+    if (
+      !mongoose.Types.ObjectId.isValid(id) ||
+      !mongoose.Types.ObjectId.isValid(hospitalId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Bulletin or Hospital ID",
+      });
+    }
+
+    const bulletin = await EmergencyBulletin.findOne({
+      _id: id,
+      status: "active",
+    });
+
+    if (!bulletin) {
+      return res.status(404).json({
+        success: false,
+        message: "Active Emergency Bulletin not found",
+      });
+    }
+
+    const hospital = bulletin.hospitals.id(hospitalId);
+
+    if (!hospital) {
+      return res.status(404).json({
+        success: false,
+        message: "Hospital not found in this Bulletin",
+      });
+    }
+
+    const query = {
+      bulletin: id,
+      hospitalId,
+      donor: req.user._id,
+    };
+
+    if (bloodGroup) {
+      query.bloodGroup = bloodGroup;
+    }
+
+    const existing = await EmergencyBulletinResponse.findOne(query);
+
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: "Please confirm 'I'm Going' before marking arrival",
+      });
+    }
+
+    if (existing.status === "arrived") {
+      return res.status(409).json({
+        success: false,
+        message: "You have already marked arrival for this hospital",
+        response: existing,
+      });
+    }
+
+    existing.status = "arrived";
+    existing.arrivedAt = new Date();
+    await existing.save();
+
+    const [goingCount, arrivedCount] = await Promise.all([
+      EmergencyBulletinResponse.countDocuments({
+        bulletin: id,
+        hospitalId,
+        bloodGroup: existing.bloodGroup,
+      }),
+      EmergencyBulletinResponse.countDocuments({
+        bulletin: id,
+        hospitalId,
+        bloodGroup: existing.bloodGroup,
+        status: "arrived",
+      }),
+    ]);
+
+    const requirement = hospital.bloodRequirements.find(
+      (item) => item.bloodGroup === existing.bloodGroup
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Arrival recorded successfully",
+      response: existing,
+      summary: {
+        requiredUnits: requirement?.requiredUnits || 0,
+        goingCount,
+        arrivedCount,
+        remainingUnits: Math.max(
+          0,
+          (requirement?.requiredUnits || 0) - goingCount
+        ),
+      },
+    });
+  } catch (error) {
+    console.error("Emergency Bulletin arrival error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to record arrival",
+    });
+  }
+};

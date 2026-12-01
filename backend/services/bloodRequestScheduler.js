@@ -1,6 +1,9 @@
 
 import cron from "node-cron";
 import BloodRequest from "../models/BloodRequest.js";
+import DonationConfirmation from "../models/DonationConfirmation.js";
+import DonorNotification from "../models/DonorNotification.js";
+import Chat from "../models/Chat.js";
 import { notifyNextDonor } from "./donorNotificationService.js";
 
 let isSchedulerStarted = false;
@@ -91,11 +94,81 @@ const expandBloodRequestRadius = async () => {
         ? null
         : new Date(now.getTime() + interval);
 
+    // Trigger donor matching immediately for the newly expanded radius
+    if (
+      !request.nextDonorNotificationAt ||
+      request.nextDonorNotificationAt > now
+    ) {
+      request.nextDonorNotificationAt = now;
+    }
+
     await request.save();
 
     console.log(
       `LifeLink: Request ${request._id} radius expanded to ${newRadius} km`
     );
+  }
+};
+
+const expireDonationConfirmations = async () => {
+  const now = new Date();
+
+  const expiredConfirmations = await DonationConfirmation.find({
+    status: "pending",
+    deadline: { $lte: now },
+  });
+
+  for (const confirmation of expiredConfirmations) {
+    try {
+      const updated = await DonationConfirmation.findOneAndUpdate(
+        {
+          _id: confirmation._id,
+          status: "pending",
+          deadline: { $lte: now },
+        },
+        {
+          $set: {
+            status: "expired",
+          },
+        },
+        { new: true }
+      );
+
+      if (!updated) continue;
+
+      await Promise.all([
+        Chat.updateOne(
+          { _id: confirmation.chat, status: "active" },
+          {
+            $set: {
+              status: "ended",
+              endedAt: now,
+            },
+          }
+        ),
+        DonorNotification.updateOne(
+          {
+            _id: confirmation.donorNotification,
+            status: { $in: ["chat_started", "awaiting_confirmation"] },
+          },
+          {
+            $set: {
+              status: "expired",
+              chatEndedAt: now,
+            },
+          }
+        ),
+      ]);
+
+      console.log(
+        `LifeLink: Donation confirmation ${confirmation._id} expired after 30m deadline`
+      );
+    } catch (error) {
+      console.error(
+        `LifeLink: Failed to expire confirmation ${confirmation._id}:`,
+        error.message
+      );
+    }
   }
 };
 
@@ -139,6 +212,7 @@ export const startBloodRequestScheduler = () => {
 
     try {
       await expireBloodRequests();
+      await expireDonationConfirmations();
       await expandBloodRequestRadius();
       await processDonorNotifications();
 

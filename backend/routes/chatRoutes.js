@@ -5,12 +5,19 @@ import {
   startChat,
   getChatMessages,
   sendMessage,
+  getChatByNotification,
 } from "../controllers/chatController.js";
 import {
   submitDonationConfirmation,
 } from "../controllers/donationConfirmationController.js";
 
 const router = express.Router();
+
+router.get(
+  "/notification/:notificationId",
+  protect,
+  getChatByNotification
+);
 
 router.post(
   "/notification/:notificationId/start",

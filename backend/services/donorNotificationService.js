@@ -110,6 +110,7 @@ export const notifyNextDonor = async (bloodRequestId) => {
         type: "blood_request",
         bloodRequestId: bloodRequest._id.toString(),
         donorNotificationId: notification._id.toString(),
+        url: `/?section=donor-notifications&notificationId=${notification._id.toString()}`,
       },
     });
   } catch (error) {

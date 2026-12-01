@@ -53,6 +53,7 @@ export const sendEmergencyBulletinNotifications = async (bulletin) => {
           type: "emergency_bulletin",
           bulletinId: bulletin._id.toString(),
           matches: JSON.stringify(donorData.hospitals),
+          url: `/?section=emergency&bulletinId=${bulletin._id.toString()}`,
         },
       });
 

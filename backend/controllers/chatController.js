@@ -88,6 +88,8 @@ export const startChat = async (req, res) => {
         { session }
       );
 
+      const deadline = new Date(Date.now() + 30 * 60 * 1000);
+
       const updatedNotification =
         await DonorNotification.findOneAndUpdate(
           {
@@ -99,6 +101,7 @@ export const startChat = async (req, res) => {
             $set: {
               status: "chat_started",
               chatStartedAt: new Date(),
+              confirmationDeadline: deadline,
             },
           },
           {
@@ -122,7 +125,7 @@ export const startChat = async (req, res) => {
             bloodRequest: notification.bloodRequest,
             donor: notification.donor,
             requester: notification.requester,
-            deadline: new Date(Date.now() + 30 * 60 * 1000),
+            deadline,
           },
         ],
         { session }
@@ -295,6 +298,7 @@ export const sendMessage = async (req, res) => {
             type: "chat_message",
             chatId: chat._id.toString(),
             messageId: message._id.toString(),
+            url: `/?section=donor-notifications&notificationId=${chat.donorNotification.toString()}`,
           },
         });
       } catch (pushError) {
@@ -316,6 +320,51 @@ export const sendMessage = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Server error while sending message",
+    });
+  }
+};
+
+// Get chat and confirmation state by notification ID (for donor or requester)
+export const getChatByNotification = async (req, res) => {
+  try {
+    const { notificationId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(notificationId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid notification ID",
+      });
+    }
+
+    const chat = await Chat.findOne({
+      donorNotification: notificationId,
+      participants: req.user._id,
+    })
+      .populate("participants", "name bloodGroup")
+      .populate("bloodRequest", "bloodGroup units confirmedUnits hospital location");
+
+    if (!chat) {
+      return res.status(404).json({
+        success: false,
+        message: "Chat not found",
+      });
+    }
+
+    const confirmation = await DonationConfirmation.findOne({
+      chat: chat._id,
+    });
+
+    return res.status(200).json({
+      success: true,
+      chat,
+      confirmation,
+    });
+  } catch (error) {
+    console.error("Get chat by notification error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error while fetching chat",
     });
   }
 };
