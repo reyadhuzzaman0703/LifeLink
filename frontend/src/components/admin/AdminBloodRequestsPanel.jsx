@@ -26,18 +26,23 @@ function AdminBloodRequestsPanel({ onDataChanged }) {
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [confirmDeleteRequest, setConfirmDeleteRequest] = useState(null);
 
+  const buildParams = useCallback(() => {
+    const params = { page, limit: 10 };
+    if (search.trim()) params.search = search.trim();
+    if (bloodGroup) params.bloodGroup = bloodGroup;
+    if (urgency) params.urgency = urgency;
+    if (statusFilter) params.status = statusFilter;
+    return params;
+  }, [page, search, bloodGroup, urgency, statusFilter]);
+
   const fetchRequests = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
-      const params = { page, limit: 10 };
-      if (search.trim()) params.search = search.trim();
-      if (bloodGroup) params.bloodGroup = bloodGroup;
-      if (urgency) params.urgency = urgency;
-      if (statusFilter) params.status = statusFilter;
-
-      const response = await api.get("/admin/blood-requests", { params });
+      const response = await api.get("/admin/blood-requests", {
+        params: buildParams(),
+      });
       setRequests(response.data.requests || []);
       setPagination(
         response.data.pagination || {
@@ -53,11 +58,46 @@ function AdminBloodRequestsPanel({ onDataChanged }) {
     } finally {
       setLoading(false);
     }
-  }, [page, search, bloodGroup, urgency, statusFilter]);
+  }, [buildParams]);
 
   useEffect(() => {
-    fetchRequests();
-  }, [fetchRequests]);
+    let cancelled = false;
+
+    const loadRequests = async () => {
+      try {
+        const response = await api.get("/admin/blood-requests", {
+          params: buildParams(),
+        });
+        if (!cancelled) {
+          setRequests(response.data.requests || []);
+          setPagination(
+            response.data.pagination || {
+              totalRequests: 0,
+              currentPage: 1,
+              totalPages: 1,
+            }
+          );
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err.response?.data?.message || "Failed to load blood requests."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadRequests();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [buildParams]);
 
   const handleDeleteRequest = async () => {
     if (!confirmDeleteRequest) return;

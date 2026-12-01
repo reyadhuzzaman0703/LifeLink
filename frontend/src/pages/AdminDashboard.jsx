@@ -220,8 +220,35 @@ function AdminDashboard({ user }) {
   }, []);
 
   useEffect(() => {
-    fetchStats();
-  }, [fetchStats]);
+    let cancelled = false;
+
+    const loadInitialStats = async () => {
+      try {
+        const response = await api.get("/admin/dashboard/stats");
+        if (!cancelled) {
+          setStats(response.data.stats);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err.response?.data?.message ||
+              "Unable to load admin dashboard statistics."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadInitialStats();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const openUsersTab = (bloodGroup = "", availableOnly = false) => {
     setUserFilterPreset({ bloodGroup, availableOnly });
@@ -642,6 +669,7 @@ function AdminDashboard({ user }) {
 
       {activeTab === "users" && (
         <AdminUsersPanel
+          key={`${userFilterPreset.bloodGroup}-${userFilterPreset.availableOnly}`}
           initialBloodGroup={userFilterPreset.bloodGroup}
           initialAvailableOnly={userFilterPreset.availableOnly}
           onDataChanged={() => fetchStats(true)}

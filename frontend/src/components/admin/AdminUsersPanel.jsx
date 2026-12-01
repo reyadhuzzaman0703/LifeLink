@@ -30,30 +30,26 @@ function AdminUsersPanel({
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [confirmDeleteUser, setConfirmDeleteUser] = useState(null);
 
-  useEffect(() => {
-    setBloodGroup(initialBloodGroup);
-    setAvailableOnly(initialAvailableOnly);
-    setPage(1);
-  }, [initialBloodGroup, initialAvailableOnly]);
+  const buildParams = useCallback(() => {
+    const params = { page, limit: 10 };
+    if (search.trim()) params.search = search.trim();
+    if (bloodGroup) params.bloodGroup = bloodGroup;
+    if (statusFilter) params.isActive = statusFilter;
+    if (availableOnly) {
+      params.isAvailable = "true";
+      params.isActive = "true";
+    }
+    return params;
+  }, [page, search, bloodGroup, statusFilter, availableOnly]);
 
   const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
-      const params = {
-        page,
-        limit: 10,
-      };
-      if (search.trim()) params.search = search.trim();
-      if (bloodGroup) params.bloodGroup = bloodGroup;
-      if (statusFilter) params.isActive = statusFilter;
-      if (availableOnly) {
-        params.isAvailable = "true";
-        params.isActive = "true";
-      }
-
-      const response = await api.get("/admin/users", { params });
+      const response = await api.get("/admin/users", {
+        params: buildParams(),
+      });
       setUsers(response.data.users || []);
       setPagination(
         response.data.pagination || {
@@ -67,11 +63,44 @@ function AdminUsersPanel({
     } finally {
       setLoading(false);
     }
-  }, [page, search, bloodGroup, statusFilter, availableOnly]);
+  }, [buildParams]);
 
   useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
+    let cancelled = false;
+
+    const loadUsers = async () => {
+      try {
+        const response = await api.get("/admin/users", {
+          params: buildParams(),
+        });
+        if (!cancelled) {
+          setUsers(response.data.users || []);
+          setPagination(
+            response.data.pagination || {
+              totalUsers: 0,
+              currentPage: 1,
+              totalPages: 1,
+            }
+          );
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.response?.data?.message || "Failed to load users.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadUsers();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [buildParams]);
 
   const handleToggleBlock = async (userItem) => {
     try {

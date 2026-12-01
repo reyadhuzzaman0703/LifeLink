@@ -25,17 +25,22 @@ function AdminDonationsPanel({ onDataChanged }) {
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [confirmDeleteItem, setConfirmDeleteItem] = useState(null);
 
+  const buildParams = useCallback(() => {
+    const params = { page, limit: 10 };
+    if (search.trim()) params.search = search.trim();
+    if (statusFilter) params.status = statusFilter;
+    if (bloodGroup) params.bloodGroup = bloodGroup;
+    return params;
+  }, [page, search, statusFilter, bloodGroup]);
+
   const fetchDonations = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
-      const params = { page, limit: 10 };
-      if (search.trim()) params.search = search.trim();
-      if (statusFilter) params.status = statusFilter;
-      if (bloodGroup) params.bloodGroup = bloodGroup;
-
-      const response = await api.get("/admin/donations", { params });
+      const response = await api.get("/admin/donations", {
+        params: buildParams(),
+      });
       setDonations(response.data.donations || []);
       setPagination(
         response.data.pagination || {
@@ -49,11 +54,46 @@ function AdminDonationsPanel({ onDataChanged }) {
     } finally {
       setLoading(false);
     }
-  }, [page, search, statusFilter, bloodGroup]);
+  }, [buildParams]);
 
   useEffect(() => {
-    fetchDonations();
-  }, [fetchDonations]);
+    let cancelled = false;
+
+    const loadDonations = async () => {
+      try {
+        const response = await api.get("/admin/donations", {
+          params: buildParams(),
+        });
+        if (!cancelled) {
+          setDonations(response.data.donations || []);
+          setPagination(
+            response.data.pagination || {
+              totalDonations: 0,
+              currentPage: 1,
+              totalPages: 1,
+            }
+          );
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err.response?.data?.message || "Failed to load donation list."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadDonations();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [buildParams]);
 
   const handleDeleteDonation = async () => {
     if (!confirmDeleteItem) return;

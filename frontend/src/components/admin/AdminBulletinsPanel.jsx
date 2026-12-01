@@ -21,15 +21,20 @@ function AdminBulletinsPanel({ onDataChanged }) {
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [confirmDeleteItem, setConfirmDeleteItem] = useState(null);
 
+  const buildParams = useCallback(() => {
+    const params = { page, limit: 10 };
+    if (statusFilter) params.status = statusFilter;
+    return params;
+  }, [page, statusFilter]);
+
   const fetchBulletins = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
-      const params = { page, limit: 10 };
-      if (statusFilter) params.status = statusFilter;
-
-      const response = await api.get("/admin/bulletins", { params });
+      const response = await api.get("/admin/bulletins", {
+        params: buildParams(),
+      });
       setBulletins(response.data.bulletins || []);
       setPagination(
         response.data.pagination || {
@@ -45,11 +50,46 @@ function AdminBulletinsPanel({ onDataChanged }) {
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter]);
+  }, [buildParams]);
 
   useEffect(() => {
-    fetchBulletins();
-  }, [fetchBulletins]);
+    let cancelled = false;
+
+    const loadBulletins = async () => {
+      try {
+        const response = await api.get("/admin/bulletins", {
+          params: buildParams(),
+        });
+        if (!cancelled) {
+          setBulletins(response.data.bulletins || []);
+          setPagination(
+            response.data.pagination || {
+              totalBulletins: 0,
+              currentPage: 1,
+              totalPages: 1,
+            }
+          );
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err.response?.data?.message || "Failed to load emergency bulletins."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadBulletins();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [buildParams]);
 
   const handleCloseBulletin = async (bulletinId) => {
     try {
