@@ -180,3 +180,75 @@ export const deleteUser = async (req, res) => {
     });
   }
 };
+export const getAllAdmins = async (req, res) => {
+  try {
+    const admins = await User.find({ role: "admin" })
+      .select("name email phone isActive createdAt")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      admins,
+    });
+  } catch (error) {
+    console.error("Admin list error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve admins",
+    });
+  }
+};
+
+export const promoteUserToAdmin = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid User ID",
+      });
+    }
+
+    if (String(req.user._id) === String(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot change your own role here",
+      });
+    }
+
+    const user = await User.findOne({
+      _id: id,
+      role: "user",
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found or already an admin",
+      });
+    }
+
+    user.role = "admin";
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `${user.name} is now an admin`,
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    console.error("Promote user error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to promote user",
+    });
+  }
+};
