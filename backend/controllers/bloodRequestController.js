@@ -13,6 +13,9 @@ export const createBloodRequest = async (req, res) => {
       units,
       hospital,
       location,
+      hospitalCoordinates,
+      contactPerson,
+      contactNumber,
       neededAt,
       reason,
       urgency,
@@ -84,6 +87,11 @@ export const createBloodRequest = async (req, res) => {
       now.getTime() + radiusExpansionInterval
     );
 
+    const hasValidCoords =
+      hospitalCoordinates &&
+      Number.isFinite(Number(hospitalCoordinates.latitude)) &&
+      Number.isFinite(Number(hospitalCoordinates.longitude));
+
     const bloodRequest = await BloodRequest.create({
       requester: req.user._id,
       bloodGroup,
@@ -91,6 +99,16 @@ export const createBloodRequest = async (req, res) => {
       confirmedUnits: 0,
       hospital,
       location,
+      ...(hasValidCoords
+        ? {
+            hospitalCoordinates: {
+              latitude: Number(hospitalCoordinates.latitude),
+              longitude: Number(hospitalCoordinates.longitude),
+            },
+          }
+        : {}),
+      ...(contactPerson?.trim() ? { contactPerson: contactPerson.trim() } : {}),
+      ...(contactNumber?.trim() ? { contactNumber: contactNumber.trim() } : {}),
       neededAt: requestDate,
       reason,
       urgency: requestUrgency,
@@ -514,10 +532,32 @@ export const getBloodRequestRoute = async (req, res) => {
     const [startLongitude, startLatitude] =
       user.locationPoint.coordinates;
 
-    const hospitalCoordinates = await getHospitalCoordinates(
-      bloodRequest.hospital,
-      bloodRequest.location
-    );
+    let hospitalCoordinates = null;
+
+    if (
+      Number.isFinite(bloodRequest.hospitalCoordinates?.latitude) &&
+      Number.isFinite(bloodRequest.hospitalCoordinates?.longitude)
+    ) {
+      hospitalCoordinates = {
+        latitude: bloodRequest.hospitalCoordinates.latitude,
+        longitude: bloodRequest.hospitalCoordinates.longitude,
+      };
+    } else {
+      const pinnedMatch = String(bloodRequest.hospital || "").match(
+        /\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/
+      );
+      if (pinnedMatch) {
+        hospitalCoordinates = {
+          latitude: Number(pinnedMatch[1]),
+          longitude: Number(pinnedMatch[2]),
+        };
+      } else {
+        hospitalCoordinates = await getHospitalCoordinates(
+          bloodRequest.hospital,
+          bloodRequest.location
+        );
+      }
+    }
 
     const route = await getRoadRoute(
       {
