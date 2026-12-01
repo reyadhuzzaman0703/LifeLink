@@ -253,18 +253,35 @@ export const getAllEmergencyBulletinsAdmin = async (req, res) => {
 
     const skip = (currentPage - 1) * perPage;
 
-    const [bulletins, totalBulletins] = await Promise.all([
-      EmergencyBulletin.find(filter)
-        .populate("createdBy", "name email")
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(perPage),
-      EmergencyBulletin.countDocuments(filter),
-    ]);
+    const [bulletins, totalBulletins, activeCount, closedCount, injuredAgg] =
+      await Promise.all([
+        EmergencyBulletin.find(filter)
+          .populate("createdBy", "name email")
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(perPage),
+        EmergencyBulletin.countDocuments(filter),
+        EmergencyBulletin.countDocuments({ status: "active" }),
+        EmergencyBulletin.countDocuments({ status: "closed" }),
+        EmergencyBulletin.aggregate([
+          {
+            $group: {
+              _id: null,
+              totalInjured: { $sum: { $ifNull: ["$injuredCount", 0] } },
+            },
+          },
+        ]),
+      ]);
 
     return res.status(200).json({
       success: true,
       bulletins,
+      summary: {
+        active: activeCount,
+        closed: closedCount,
+        total: activeCount + closedCount,
+        totalInjured: injuredAgg[0]?.totalInjured || 0,
+      },
       pagination: {
         totalBulletins,
         currentPage,

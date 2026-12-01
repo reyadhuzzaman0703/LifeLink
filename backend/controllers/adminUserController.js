@@ -56,22 +56,76 @@ export const getAllUsers = async (req, res) => {
       filter.isAvailable = false;
     }
 
-    const [users, totalUsers] = await Promise.all([
-      User.find(filter)
-        .select(
-          "name email phone bloodGroup location isAvailable lastDonationDate donationCount role isActive createdAt"
-        )
-        .sort({ createdAt: -1 })
-        .skip((currentPage - 1) * perPage)
-        .limit(perPage),
+    const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
-      User.countDocuments(filter),
-    ]);
+    const [users, totalUsers, activeCount, blockedCount, availableDonorsCount, bloodGroupAgg] =
+      await Promise.all([
+        User.find(filter)
+          .select(
+            "name email phone bloodGroup location isAvailable lastDonationDate donationCount role isActive createdAt"
+          )
+          .sort({ createdAt: -1 })
+          .skip((currentPage - 1) * perPage)
+          .limit(perPage),
+
+        User.countDocuments(filter),
+
+        User.countDocuments({ role: "user", isActive: true }),
+        User.countDocuments({ role: "user", isActive: false }),
+        User.countDocuments({
+          role: "user",
+          bloodGroup: { $ne: null },
+          isActive: true,
+          isAvailable: true,
+        }),
+        User.aggregate([
+          {
+            $match: {
+              role: "user",
+              bloodGroup: { $in: BLOOD_GROUPS },
+            },
+          },
+          {
+            $group: {
+              _id: "$bloodGroup",
+              total: { $sum: 1 },
+              available: {
+                $sum: {
+                  $cond: [
+                    {
+                      $and: [
+                        { $eq: ["$isActive", true] },
+                        { $eq: ["$isAvailable", true] },
+                      ],
+                    },
+                    1,
+                    0,
+                  ],
+                },
+              },
+            },
+          },
+        ]),
+      ]);
+
+    const bgMap = new Map(bloodGroupAgg.map((item) => [item._id, item]));
+    const bloodGroups = BLOOD_GROUPS.map((bg) => ({
+      bloodGroup: bg,
+      total: bgMap.get(bg)?.total || 0,
+      available: bgMap.get(bg)?.available || 0,
+    }));
 
     return res.status(200).json({
       success: true,
       message: "Users retrieved successfully",
       users,
+      summary: {
+        total: activeCount + blockedCount,
+        active: activeCount,
+        blocked: blockedCount,
+        availableDonors: availableDonorsCount,
+        bloodGroups,
+      },
       pagination: {
         totalUsers,
         currentPage,

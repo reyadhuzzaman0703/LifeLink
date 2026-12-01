@@ -83,7 +83,7 @@ export const getAllDonations = async (req, res) => {
 
     const skip = (currentPage - 1) * perPage;
 
-    const [donations, totalDonations] = await Promise.all([
+    const [donations, totalDonations, statusAgg] = await Promise.all([
       DonationConfirmation.find(filter)
         .populate("donor", "name email phone bloodGroup")
         .populate("requester", "name email phone bloodGroup")
@@ -92,12 +92,28 @@ export const getAllDonations = async (req, res) => {
         .skip(skip)
         .limit(perPage),
       DonationConfirmation.countDocuments(filter),
+      DonationConfirmation.aggregate([
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+          },
+        },
+      ]),
     ]);
+
+    const statusMap = new Map(statusAgg.map((s) => [s._id, s.count]));
 
     return res.status(200).json({
       success: true,
       message: "Donations retrieved successfully",
       donations,
+      summary: {
+        confirmed: statusMap.get("confirmed") || 0,
+        pending: statusMap.get("pending") || 0,
+        declined: statusMap.get("declined") || 0,
+        expired: statusMap.get("expired") || 0,
+      },
       pagination: {
         totalDonations,
         currentPage,

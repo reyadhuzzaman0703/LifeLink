@@ -102,23 +102,57 @@ export const getAllBloodRequests = async (req, res) => {
 
     const skip = (currentPage - 1) * pageLimit;
 
-    const [requests, totalRequests] = await Promise.all([
-      BloodRequest.find(filter)
-        .populate(
-          "requester",
-          "name email phone bloodGroup"
-        )
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(pageLimit),
+    const [requests, totalRequests, statusAgg, urgencyAgg, unitAgg] =
+      await Promise.all([
+        BloodRequest.find(filter)
+          .populate(
+            "requester",
+            "name email phone bloodGroup"
+          )
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(pageLimit),
 
-      BloodRequest.countDocuments(filter),
-    ]);
+        BloodRequest.countDocuments(filter),
+
+        BloodRequest.aggregate([
+          { $group: { _id: "$status", count: { $sum: 1 } } },
+        ]),
+
+        BloodRequest.aggregate([
+          { $group: { _id: "$urgency", count: { $sum: 1 } } },
+        ]),
+
+        BloodRequest.aggregate([
+          {
+            $group: {
+              _id: null,
+              requestedUnits: { $sum: "$units" },
+              confirmedUnits: { $sum: "$confirmedUnits" },
+            },
+          },
+        ]),
+      ]);
+
+    const statusMap = new Map(statusAgg.map((s) => [s._id, s.count]));
+    const urgencyMap = new Map(urgencyAgg.map((u) => [u._id, u.count]));
+    const unitsData = unitAgg[0] || { requestedUnits: 0, confirmedUnits: 0 };
 
     return res.status(200).json({
       success: true,
       message: "Blood requests retrieved successfully",
       requests,
+      summary: {
+        active: statusMap.get("active") || 0,
+        fulfilled: statusMap.get("fulfilled") || 0,
+        cancelled: statusMap.get("cancelled") || 0,
+        expired: statusMap.get("expired") || 0,
+        normal: urgencyMap.get("normal") || 0,
+        urgent: urgencyMap.get("urgent") || 0,
+        emergency: urgencyMap.get("emergency") || 0,
+        requestedUnits: unitsData.requestedUnits || 0,
+        confirmedUnits: unitsData.confirmedUnits || 0,
+      },
       pagination: {
         totalRequests,
         currentPage,
