@@ -1,21 +1,22 @@
-
 import dotenv from "dotenv";
 import nodemailer from "nodemailer";
 
 dotenv.config();
 
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || "smtp.gmail.com",
-  port: 465,
-  secure: true,
+const port = Number(process.env.SMTP_PORT) || 587;
 
-  connectionTimeout: 30000,
-  greetingTimeout: 30000,
-  socketTimeout: 30000,
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST,
+  port,
+  secure: port === 465,
+  family: 4,
+  connectionTimeout: 8000,
+  greetingTimeout: 8000,
+  socketTimeout: 10000,
 
   auth: {
     user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS?.replace(/\s+/g, ""),
+    pass: process.env.SMTP_PASS,
   },
 });
 
