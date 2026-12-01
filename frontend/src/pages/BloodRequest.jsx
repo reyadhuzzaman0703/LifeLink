@@ -250,9 +250,15 @@ export default function BloodRequest({
       return;
     }
 
-    if (!form.hospital.trim()) {
+    const hasPinnedCoords =
+      Array.isArray(position) &&
+      position.length === 2 &&
+      Number.isFinite(position[0]) &&
+      Number.isFinite(position[1]);
+
+    if (!form.hospital.trim() && !hasPinnedCoords) {
       setMessageType("error");
-      setMessage("Please enter the hospital name.");
+      setMessage("Please enter a hospital name or pin a location on the map.");
       return;
     }
 
@@ -275,11 +281,18 @@ export default function BloodRequest({
       return;
     }
 
+    const resolvedHospital =
+      form.hospital.trim() ||
+      `Pinned Location (${position[0].toFixed(4)}, ${position[1].toFixed(4)})`;
+    const resolvedLocation =
+      form.location.trim() ||
+      `Pinned on Map (${position[0].toFixed(4)}, ${position[1].toFixed(4)})`;
+
     const payload = {
       bloodGroup: form.bloodGroup,
       units: Number(form.units),
-      hospital: form.hospital.trim(),
-      location: form.location.trim(),
+      hospital: resolvedHospital,
+      location: resolvedLocation,
       hospitalCoordinates: {
         latitude: position[0],
         longitude: position[1],
@@ -402,9 +415,8 @@ export default function BloodRequest({
                   location: "",
                 }));
               }}
-              placeholder="Search hospital..."
+              placeholder="Search hospital (or pin on map)..."
               autoComplete="off"
-              required
             />
 
             {searching && (
@@ -461,9 +473,8 @@ export default function BloodRequest({
             name="location"
             value={form.location}
             onChange={updateField}
-            placeholder="Hospital address"
+            placeholder="Hospital address (or pin on map)"
             rows={3}
-            required
           />
 
           <button

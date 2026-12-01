@@ -50,6 +50,9 @@ function MapController({ position, onPositionChange }) {
     click(event) {
       onPositionChange([event.latlng.lat, event.latlng.lng]);
     },
+    dblclick(event) {
+      onPositionChange([event.latlng.lat, event.latlng.lng]);
+    },
   });
 
   return null;

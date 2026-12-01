@@ -706,7 +706,28 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                 </div>
 
                 <div className="map-placeholder real-map-container">
-                  <RouteMap userLocation={userLocation} />
+                  <RouteMap
+                    userLocation={userLocation}
+                    onMapClick={async ({ latitude, longitude }) => {
+                      setUserLocation({ latitude, longitude });
+                      try {
+                        const token = localStorage.getItem("lifelink_token");
+                        const response = await api.patch(
+                          "/profile/location",
+                          { latitude, longitude },
+                          { headers: { Authorization: `Bearer ${token}` } }
+                        );
+                        setLocationMessage(
+                          response.data.message ||
+                            "Your location has been pinned and saved."
+                        );
+                      } catch {
+                        setLocationMessage(
+                          "Location pinned on map, but could not save to profile."
+                        );
+                      }
+                    }}
+                  />
 
                   <button
                     type="button"
@@ -763,6 +784,67 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                     >
                       ×
                     </button>
+                  </div>
+
+                  <div
+                    className="route-summary"
+                    style={{ marginBottom: "14px" }}
+                  >
+                    <div>
+                      <span>Requester</span>
+                      <strong>{getRequesterName(selectedRequest)}</strong>
+                    </div>
+
+                    <div>
+                      <span>Blood Group & Units</span>
+                      <strong>
+                        {selectedRequest.bloodGroup || "N/A"} ·{" "}
+                        {selectedRequest.units ??
+                          selectedRequest.requiredUnits ??
+                          0}{" "}
+                        bags
+                      </strong>
+                    </div>
+
+                    <div>
+                      <span>Urgency</span>
+                      <strong>{getUrgency(selectedRequest)}</strong>
+                    </div>
+
+                    <div>
+                      <span>Needed At</span>
+                      <strong>
+                        {selectedRequest.neededAt
+                          ? new Date(selectedRequest.neededAt).toLocaleString()
+                          : "As soon as possible"}
+                      </strong>
+                    </div>
+
+                    {(selectedRequest.contactPerson ||
+                      selectedRequest.contactNumber ||
+                      selectedRequest.requester?.phone) && (
+                      <div>
+                        <span>Contact</span>
+                        <strong>
+                          {selectedRequest.contactPerson ||
+                            getRequesterName(selectedRequest)}
+                          {selectedRequest.contactNumber ||
+                          selectedRequest.requester?.phone
+                            ? ` (${
+                                selectedRequest.contactNumber ||
+                                selectedRequest.requester?.phone
+                              })`
+                            : ""}
+                        </strong>
+                      </div>
+                    )}
+
+                    {selectedRequest.reason && (
+                      <div>
+                        <span>Reason</span>
+                        <strong>{selectedRequest.reason}</strong>
+                      </div>
+                    )}
                   </div>
 
                   {routeLoading && (

@@ -1,5 +1,5 @@
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -8,6 +8,7 @@ import {
   Polyline,
   Popup,
   useMap,
+  useMapEvents,
 } from "react-leaflet";
 import L from "leaflet";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -24,8 +25,34 @@ L.Icon.Default.mergeOptions({
 
 const defaultCenter = [23.8103, 90.4125];
 
-function MapController({ userLocation, destination }) {
+function MapController({ userLocation, destination, isExpanded, onMapClick }) {
   const map = useMap();
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      map.invalidateSize();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [map, isExpanded]);
+
+  useMapEvents({
+    click(event) {
+      if (onMapClick) {
+        onMapClick({
+          latitude: event.latlng.lat,
+          longitude: event.latlng.lng,
+        });
+      }
+    },
+    dblclick(event) {
+      if (onMapClick) {
+        onMapClick({
+          latitude: event.latlng.lat,
+          longitude: event.latlng.lng,
+        });
+      }
+    },
+  });
 
   useEffect(() => {
     if (userLocation) {
@@ -67,7 +94,10 @@ function RouteMap({
   userLocation,
   destination = null,
   routeCoordinates = [],
+  onMapClick = null,
 }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+
   const start = userLocation
     ? [
         userLocation.latitude,
@@ -90,21 +120,67 @@ function RouteMap({
   );
 
   return (
-    <MapContainer
-      center={start}
-      zoom={userLocation ? 16 : 12}
-      scrollWheelZoom
-      className="lifelink-leaflet-map"
+    <div
+      style={
+        isExpanded
+          ? {
+              position: "fixed",
+              inset: "20px",
+              zIndex: 1200,
+              borderRadius: "16px",
+              overflow: "hidden",
+              border: "1px solid #dc2626",
+              boxShadow: "0 24px 60px rgba(0, 0, 0, 0.8)",
+              background: "#111111",
+            }
+          : {
+              position: "relative",
+              width: "100%",
+              height: "100%",
+            }
+      }
     >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
+      <button
+        type="button"
+        onClick={() => setIsExpanded((prev) => !prev)}
+        title={isExpanded ? "Restore map" : "Expand map"}
+        aria-label={isExpanded ? "Restore map" : "Expand map"}
+        style={{
+          position: "absolute",
+          top: "10px",
+          right: "10px",
+          zIndex: 1000,
+          padding: "6px 10px",
+          background: "rgba(24, 24, 24, 0.9)",
+          color: "#ffffff",
+          border: "1px solid #444444",
+          borderRadius: "8px",
+          fontSize: "12px",
+          fontWeight: 600,
+          cursor: "pointer",
+        }}
+      >
+        {isExpanded ? "⤡ Shrink" : "⤢ Expand"}
+      </button>
 
-      <MapController
-        userLocation={userLocation}
-        destination={destination}
-      />
+      <MapContainer
+        center={start}
+        zoom={userLocation ? 16 : 12}
+        scrollWheelZoom
+        className="lifelink-leaflet-map"
+        style={{ width: "100%", height: "100%" }}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+
+        <MapController
+          userLocation={userLocation}
+          destination={destination}
+          isExpanded={isExpanded}
+          onMapClick={onMapClick}
+        />
 
       {userLocation && (
         <CircleMarker
@@ -141,7 +217,8 @@ function RouteMap({
           }}
         />
       )}
-    </MapContainer>
+      </MapContainer>
+    </div>
   );
 }
 
