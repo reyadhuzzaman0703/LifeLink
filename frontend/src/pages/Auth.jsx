@@ -9,7 +9,14 @@ const bloodGroups = [
 ];
 
 function Auth({ onAuthSuccess }) {
+  const resetToken =
+    typeof window !== "undefined" &&
+    window.location.pathname === "/reset-password"
+      ? new URLSearchParams(window.location.search).get("token") || ""
+      : "";
+
   const [isLogin, setIsLogin] = useState(true);
+  const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -18,6 +25,7 @@ function Auth({ onAuthSuccess }) {
     email: "",
     phone: "",
     password: "",
+    confirmPassword: "",
     bloodGroup: "",
   });
 
@@ -43,7 +51,33 @@ function Auth({ onAuthSuccess }) {
     setLoading(true);
 
     try {
-      if (isLogin) {
+      if (resetToken) {
+        if (formData.password !== formData.confirmPassword) {
+          setError("Passwords do not match.");
+          setLoading(false);
+          return;
+        }
+
+        const response = await api.post("/auth/reset-password", {
+          token: resetToken,
+          password: formData.password,
+        });
+
+        setSuccess(
+          response.data.message ||
+            "Password reset successful. You can now sign in."
+        );
+        window.history.replaceState({}, "", "/");
+      } else if (isForgotPassword) {
+        const response = await api.post("/auth/forgot-password", {
+          email: formData.email,
+        });
+
+        setSuccess(
+          response.data.message ||
+            "If an account with that email exists, a password reset link has been sent."
+        );
+      } else if (isLogin) {
         const response = await api.post("/auth/login", {
           email: formData.email,
           password: formData.password,
@@ -304,7 +338,7 @@ function Auth({ onAuthSuccess }) {
             </div>
 
             <form onSubmit={handleSubmit}>
-              {!isLogin && (
+              {!isLogin && !isForgotPassword && !resetToken && (
                 <>
                   <div className="form-field">
                     <label htmlFor="name">Full name</label>
@@ -357,21 +391,26 @@ function Auth({ onAuthSuccess }) {
                 </>
               )}
 
-              <div className="form-field">
-                <label htmlFor="email">Email address</label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={formData.email}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
+              {!resetToken && (
+                <div className="form-field">
+                  <label htmlFor="email">Email address</label>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    placeholder="you@example.com"
+                    value={formData.email}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+              )}
 
-              <div className="form-field">
-                <label htmlFor="password">Password</label>
+              {!isForgotPassword && (
+                <div className="form-field">
+                  <label htmlFor="password">
+                    {resetToken ? "New password" : "Password"}
+                  </label>
 
                 <div className="password-input-wrapper">
                   <input
@@ -418,6 +457,47 @@ function Auth({ onAuthSuccess }) {
                   </button>
                 </div>
               </div>
+              )}
+
+              {resetToken && (
+                <div className="form-field">
+                  <label htmlFor="confirmPassword">Confirm new password</label>
+                  <input
+                    id="confirmPassword"
+                    name="confirmPassword"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Re-enter new password"
+                    value={formData.confirmPassword}
+                    onChange={handleChange}
+                    minLength={8}
+                    required
+                  />
+                </div>
+              )}
+
+              {isLogin && !isForgotPassword && !resetToken && (
+                <div style={{ textAlign: "right", marginBottom: "12px" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsForgotPassword(true);
+                      setError("");
+                      setSuccess("");
+                    }}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      color: "#ef4444",
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      padding: 0,
+                    }}
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
 
               {error && (
                 <div className="auth-message error-message">
@@ -438,12 +518,44 @@ function Auth({ onAuthSuccess }) {
               >
                 {loading
                   ? "Please wait..."
-                  : isLogin
-                    ? "Sign In"
-                    : "Create Account"}
+                  : resetToken
+                    ? "Reset Password"
+                    : isForgotPassword
+                      ? "Send Reset Link"
+                      : isLogin
+                        ? "Sign In"
+                        : "Create Account"}
 
                 {!loading && <span>→</span>}
               </button>
+
+              {(isForgotPassword || resetToken) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsForgotPassword(false);
+                    setIsLogin(true);
+                    setError("");
+                    setSuccess("");
+                    if (resetToken) {
+                      window.history.replaceState({}, "", "/");
+                    }
+                  }}
+                  style={{
+                    width: "100%",
+                    marginTop: "10px",
+                    padding: "10px",
+                    background: "transparent",
+                    border: "1px solid #333",
+                    borderRadius: "8px",
+                    color: "#ffffff",
+                    fontSize: "13px",
+                    cursor: "pointer",
+                  }}
+                >
+                  Back to Sign In
+                </button>
+              )}
             </form>
 
             <p className="auth-switch">
