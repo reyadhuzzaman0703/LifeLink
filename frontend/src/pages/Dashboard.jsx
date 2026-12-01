@@ -107,6 +107,15 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const filteredRequests = useMemo(() => {
     let result = [...requests];
 
+    if (activeSection === "blood-requests") {
+      if (!user?.bloodGroup) {
+        return [];
+      }
+      result = result.filter(
+        (request) => request.bloodGroup === user.bloodGroup
+      );
+    }
+
     if (requestSort === "emergency") {
       result = result.filter(
         (request) =>
@@ -126,7 +135,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     });
 
     return result;
-  }, [requests, requestSort]);
+  }, [requests, requestSort, activeSection, user?.bloodGroup]);
 
   const handleSetMyLocation = () => {
     if (!navigator.geolocation) {
@@ -403,18 +412,29 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           <DonorNotifications user={user} />
         ) : activeSection === "emergency" ? (
           <EmergencyBulletin user={user} />
-        ) : activeSection === "overview" ? (
+        ) : activeSection === "overview" ||
+          activeSection === "blood-requests" ? (
           <div className="feed-page">
             <section className="feed-heading">
               <div>
                 <span className="feed-eyebrow">
-                  LIFELINK COMMUNITY
+                  {activeSection === "blood-requests"
+                    ? "MATCHING REQUESTS"
+                    : "LIFELINK COMMUNITY"}
                 </span>
 
-                <h1>Blood Request Feed</h1>
+                <h1>
+                  {activeSection === "blood-requests"
+                    ? "Blood Requests"
+                    : "Blood Request Feed"}
+                </h1>
 
                 <p>
-                  Find nearby blood requests and help someone in need.
+                  {activeSection === "blood-requests"
+                    ? user?.bloodGroup
+                      ? `Showing blood requests matching your blood group (${user.bloodGroup}).`
+                      : "Set your blood group in My Profile to see matching blood requests."
+                    : "Find nearby blood requests and help someone in need."}
                 </p>
               </div>
 

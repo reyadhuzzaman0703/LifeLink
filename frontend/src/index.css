@@ -84,3 +84,37 @@ a {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--primary);
 }
+
+/* Global Pure-White Contrast Overrides for Dark Surfaces */
+
+.header-breadcrumb,
+.header-subtitle,
+.sidebar-menu-title,
+.admin-dashboard-heading p,
+.admin-stat-card p,
+.admin-chart-heading p,
+.admin-user-summary span,
+.admin-units-numbers span,
+.admin-units-footer,
+.admin-health-list > div > span:nth-child(2),
+.admin-panel-title p,
+.admin-user-cell span,
+.admin-cell-stack span,
+.eb-sticky-map-header p,
+.eb-card-meta,
+.feed-status,
+.map-note,
+.route-modal-header h2,
+.route-modal-header p,
+.route-modal-note,
+.donor-notification-modal h2,
+.donor-notification-modal p,
+.donor-notification-empty p,
+.profile-certificate-note {
+  color: #ffffff;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: rgba(255, 255, 255, 0.72);
+}

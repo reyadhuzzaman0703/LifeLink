@@ -8,6 +8,7 @@ import {
 } from "react-leaflet";
 import L from "leaflet";
 import api from "../services/api";
+import RouteMap from "./RouteMap";
 import "leaflet/dist/leaflet.css";
 import "./EmergencyBulletin.css";
 
@@ -73,6 +74,10 @@ function EmergencyBulletin({ user }) {
     description: "",
     injuredCount: 0,
   });
+  const [mapHospital, setMapHospital] = useState(null);
+  const [userCoords, setUserCoords] = useState(null);
+  const [mapLocating, setMapLocating] = useState(false);
+  const [mapLocationError, setMapLocationError] = useState("");
 
   const isAdmin = user?.role === "admin" || user?.isAdmin === true;
   const userId = String(user?._id || user?.id || "");
@@ -431,6 +436,53 @@ function EmergencyBulletin({ user }) {
       );
     } finally {
       setActionLoading("");
+    }
+  };
+
+  const detectUserLocationForMap = () => {
+    if (!navigator.geolocation) {
+      setMapLocationError("Geolocation is not supported by your browser.");
+      return;
+    }
+
+    setMapLocating(true);
+    setMapLocationError("");
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setUserCoords({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        });
+        setMapLocating(false);
+      },
+      () => {
+        setMapLocationError(
+          "Could not detect your location. Showing hospital location on map."
+        );
+        setMapLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
+
+  const handleOpenHospitalMap = (hospital) => {
+    const coords = hospital?.locationPoint?.coordinates;
+    if (!Array.isArray(coords) || coords.length !== 2) {
+      setError("Hospital coordinates are not available for this location.");
+      return;
+    }
+
+    setMapHospital({
+      name: hospital.name || "Hospital",
+      address: hospital.location || hospital.address || "",
+      latitude: coords[1],
+      longitude: coords[0],
+    });
+    setMapLocationError("");
+
+    if (!userCoords) {
+      detectUserLocationForMap();
     }
   };
 
@@ -997,7 +1049,8 @@ function EmergencyBulletin({ user }) {
       )}
 
       {!showCreate && (
-        <div className="eb-feed-wrap">
+        <div className="eb-main-layout">
+          <div className="eb-feed-wrap">
           {loading ? (
             <div className="eb-state-card">
               <span className="eb-loading-orb" />
@@ -1176,6 +1229,18 @@ function EmergencyBulletin({ user }) {
                                 )}
                               </div>
                             )}
+
+                            {Array.isArray(hospital.locationPoint?.coordinates) &&
+                              hospital.locationPoint.coordinates.length === 2 && (
+                                <button
+                                  type="button"
+                                  className="eb-secondary-button"
+                                  style={{ marginTop: "10px" }}
+                                  onClick={() => handleOpenHospitalMap(hospital)}
+                                >
+                                  📍 View Map & Directions
+                                </button>
+                              )}
                           </section>
                         );
                       })}
@@ -1294,6 +1359,62 @@ function EmergencyBulletin({ user }) {
           >
             ↻ Refresh bulletins
           </button>
+          </div>
+
+          <aside className="eb-sticky-map-panel">
+            <div className="eb-sticky-map-header">
+              <div>
+                <span className="feed-eyebrow">HOSPITAL MAP & DIRECTIONS</span>
+                <h3>{mapHospital ? mapHospital.name : "Select a Hospital"}</h3>
+                <p>
+                  {mapHospital
+                    ? mapHospital.address || "Hospital location pinned on map"
+                    : "Click 'View Map & Directions' on any hospital card to see route."}
+                </p>
+              </div>
+            </div>
+
+            {mapLocationError && (
+              <p className="route-modal-note">{mapLocationError}</p>
+            )}
+
+            <div className="eb-sticky-map-box">
+              <RouteMap
+                userLocation={userCoords}
+                destination={
+                  mapHospital
+                    ? {
+                        latitude: mapHospital.latitude,
+                        longitude: mapHospital.longitude,
+                      }
+                    : null
+                }
+              />
+            </div>
+
+            <div className="eb-sticky-map-actions">
+              <button
+                type="button"
+                className="eb-secondary-button"
+                onClick={detectUserLocationForMap}
+                disabled={mapLocating}
+              >
+                {mapLocating ? "Detecting location..." : "Update My Location"}
+              </button>
+
+              {mapHospital && (
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${mapHospital.latitude},${mapHospital.longitude}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="eb-respond-button"
+                  style={{ textDecoration: "none" }}
+                >
+                  Open in Google Maps →
+                </a>
+              )}
+            </div>
+          </aside>
         </div>
       )}
     </section>

@@ -1,7 +1,9 @@
 .profile-page {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
+  box-sizing: border-box;
   box-sizing: border-box;
   width: 100%;
   min-height: calc(100dvh - 70px);
@@ -396,7 +398,9 @@
   grid-area: certificate;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
+  box-sizing: border-box;
   background: linear-gradient(145deg, rgba(24, 20, 18, 0.96), rgba(16, 16, 16, 0.94));
   border-color: rgba(194, 151, 77, 0.23);
 }
@@ -561,7 +565,9 @@
 }
 
 .profile-history-details h3 {
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
+  box-sizing: border-box;
   margin: 0 0 8px;
   color: #fff;
   font-size: 13px;
@@ -634,7 +640,9 @@
   flex: 1; 
 }
 .profile-history-details h3 { 
-  overflow: hidden; 
+  overflow-x: clip;
+  overflow-y: visible;
+  box-sizing: border-box; 
   margin: 0 0 5px;
   color: #fff; 
   font-size: 13px; 
