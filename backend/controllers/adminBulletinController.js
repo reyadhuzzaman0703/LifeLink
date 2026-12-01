@@ -238,3 +238,76 @@ export const getEmergencyBulletinDetails = async (req, res) => {
     });
   }
 };
+
+export const getAllEmergencyBulletinsAdmin = async (req, res) => {
+  try {
+    const { status, page = 1, limit = 10 } = req.query;
+
+    const currentPage = Math.max(1, parseInt(page, 10) || 1);
+    const perPage = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
+
+    const filter = {};
+    if (status === "active" || status === "closed") {
+      filter.status = status;
+    }
+
+    const skip = (currentPage - 1) * perPage;
+
+    const [bulletins, totalBulletins] = await Promise.all([
+      EmergencyBulletin.find(filter)
+        .populate("createdBy", "name email")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(perPage),
+      EmergencyBulletin.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      bulletins,
+      pagination: {
+        totalBulletins,
+        currentPage,
+        totalPages: Math.ceil(totalBulletins / perPage),
+        limit: perPage,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const deleteEmergencyBulletin = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Bulletin ID",
+      });
+    }
+
+    const deleted = await EmergencyBulletin.findByIdAndDelete(id);
+
+    if (!deleted) {
+      return res.status(404).json({
+        success: false,
+        message: "Emergency Bulletin not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Emergency Bulletin deleted successfully",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};

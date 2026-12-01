@@ -2,6 +2,9 @@
 import User from "../models/User.js";
 import BloodRequest from "../models/BloodRequest.js";
 import EmergencyBulletin from "../models/EmergencyBulletin.js";
+import DonationConfirmation from "../models/DonationConfirmation.js";
+
+const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 export const getAdminDashboardStats = async (req, res) => {
   try {
@@ -17,9 +20,11 @@ export const getAdminDashboardStats = async (req, res) => {
       cancelledBloodRequests,
       expiredBloodRequests,
       donationStats,
+      confirmedDonationRecords,
       requestStats,
       activeEmergencyBulletins,
       totalEmergencyBulletins,
+      bloodGroupAggregation,
     ] = await Promise.all([
       User.countDocuments({ role: "user" }),
 
@@ -67,6 +72,8 @@ export const getAdminDashboardStats = async (req, res) => {
         },
       ]),
 
+      DonationConfirmation.countDocuments({ status: "confirmed" }),
+
       BloodRequest.aggregate([
         {
           $group: {
@@ -80,6 +87,35 @@ export const getAdminDashboardStats = async (req, res) => {
       EmergencyBulletin.countDocuments({ status: "active" }),
 
       EmergencyBulletin.countDocuments(),
+
+      User.aggregate([
+        {
+          $match: {
+            role: "user",
+            bloodGroup: { $in: BLOOD_GROUPS },
+          },
+        },
+        {
+          $group: {
+            _id: "$bloodGroup",
+            total: { $sum: 1 },
+            available: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $eq: ["$isActive", true] },
+                      { $eq: ["$isAvailable", true] },
+                    ],
+                  },
+                  1,
+                  0,
+                ],
+              },
+            },
+          },
+        },
+      ]),
     ]);
 
     const totalDonations =
@@ -96,6 +132,19 @@ export const getAdminDashboardStats = async (req, res) => {
       requestStats.length > 0
         ? requestStats[0].totalConfirmedUnits
         : 0;
+
+    const bloodGroupMap = new Map(
+      bloodGroupAggregation.map((item) => [item._id, item])
+    );
+
+    const bloodGroups = BLOOD_GROUPS.map((group) => {
+      const entry = bloodGroupMap.get(group);
+      return {
+        bloodGroup: group,
+        total: entry ? entry.total : 0,
+        available: entry ? entry.available : 0,
+      };
+    });
 
     return res.status(200).json({
       success: true,
@@ -123,6 +172,7 @@ export const getAdminDashboardStats = async (req, res) => {
 
         donations: {
           total: totalDonations,
+          confirmedRecords: confirmedDonationRecords,
         },
 
         bloodUnits: {
@@ -138,6 +188,8 @@ export const getAdminDashboardStats = async (req, res) => {
           total: totalEmergencyBulletins,
           active: activeEmergencyBulletins,
         },
+
+        bloodGroups,
       },
     });
   } catch (error) {

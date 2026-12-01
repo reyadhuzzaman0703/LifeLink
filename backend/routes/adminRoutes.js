@@ -10,12 +10,24 @@ import {
 import {
   getAllUsers,
   updateUserStatus,
+  deleteUser,
 } from "../controllers/adminUserController.js";
 
 import {
   getAllBloodRequests,
   getAdminBloodRequestDetails,
+  deleteBloodRequest,
 } from "../controllers/adminBloodRequestController.js";
+
+import {
+  getAllDonations,
+  deleteDonation,
+} from "../controllers/adminDonationController.js";
+
+import {
+  getAllEmergencyBulletinsAdmin,
+  deleteEmergencyBulletin,
+} from "../controllers/adminBulletinController.js";
 
 const router = express.Router();
 
@@ -40,6 +52,13 @@ router.patch(
   updateUserStatus
 );
 
+router.delete(
+  "/users/:id",
+  protect,
+  adminOnly,
+  deleteUser
+);
+
 router.get(
   "/blood-requests",
   protect,
@@ -52,6 +71,41 @@ router.get(
   protect,
   adminOnly,
   getAdminBloodRequestDetails
+);
+
+router.delete(
+  "/blood-requests/:id",
+  protect,
+  adminOnly,
+  deleteBloodRequest
+);
+
+router.get(
+  "/donations",
+  protect,
+  adminOnly,
+  getAllDonations
+);
+
+router.delete(
+  "/donations/:id",
+  protect,
+  adminOnly,
+  deleteDonation
+);
+
+router.get(
+  "/bulletins",
+  protect,
+  adminOnly,
+  getAllEmergencyBulletinsAdmin
+);
+
+router.delete(
+  "/bulletins/:id",
+  protect,
+  adminOnly,
+  deleteEmergencyBulletin
 );
 
 export default router;

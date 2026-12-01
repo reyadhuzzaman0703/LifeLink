@@ -9,6 +9,8 @@ export const getAllUsers = async (req, res) => {
       search = "",
       bloodGroup,
       isActive,
+      isAvailable,
+      hasBloodGroup,
       page = 1,
       limit = 10,
     } = req.query;
@@ -38,12 +40,20 @@ export const getAllUsers = async (req, res) => {
 
     if (bloodGroup) {
       filter.bloodGroup = bloodGroup;
+    } else if (hasBloodGroup === "true") {
+      filter.bloodGroup = { $ne: null };
     }
 
     if (isActive === "true") {
       filter.isActive = true;
     } else if (isActive === "false") {
       filter.isActive = false;
+    }
+
+    if (isAvailable === "true") {
+      filter.isAvailable = true;
+    } else if (isAvailable === "false") {
+      filter.isAvailable = false;
     }
 
     const [users, totalUsers] = await Promise.all([
@@ -129,6 +139,44 @@ export const updateUserStatus = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update user status",
+    });
+  }
+};
+
+// Delete a user (non-admin)
+export const deleteUser = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid User ID",
+      });
+    }
+
+    const user = await User.findOneAndDelete({
+      _id: id,
+      role: "user",
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "User deleted successfully",
+    });
+  } catch (error) {
+    console.error("Admin delete user error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete user",
     });
   }
 };

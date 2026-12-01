@@ -185,3 +185,41 @@ export const getAdminBloodRequestDetails = async (
     });
   }
 };
+
+// Admin: Delete a blood request
+export const deleteBloodRequest = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid blood request ID",
+      });
+    }
+
+    const deleted = await BloodRequest.findByIdAndDelete(id);
+
+    if (!deleted) {
+      return res.status(404).json({
+        success: false,
+        message: "Blood request not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Blood request deleted successfully",
+    });
+  } catch (error) {
+    console.error(
+      "Admin delete blood request error:",
+      error.message
+    );
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error while deleting blood request",
+    });
+  }
+};
