@@ -50,24 +50,41 @@ export const register = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
+    const skipEmailVerification =
+      process.env.SKIP_EMAIL_VERIFICATION === "true";
+
     const user = await User.create({
       name: name.trim(),
       email: normalizedEmail,
       phone: normalizedPhone,
       password: hashedPassword,
       bloodGroup: bloodGroup || null,
-      isEmailVerified: false,
+      isEmailVerified: skipEmailVerification,
     });
+
+    if (skipEmailVerification) {
+      return res.status(201).json({
+        success: true,
+        message: "Registration successful. You can now sign in.",
+        emailSent: false,
+      });
+    }
 
     try {
       await createEmailVerification(user);
     } catch (emailError) {
       console.error("Verification email error:", emailError.message);
 
+      // Auto-verify when email delivery fails (e.g. Render SMTP timeout) so user is not locked out
+      user.isEmailVerified = true;
+      user.emailVerificationToken = undefined;
+      user.emailVerificationExpires = undefined;
+      await user.save();
+
       return res.status(201).json({
         success: true,
         message:
-          "Account created, but verification email could not be sent. Please request a new verification email.",
+          "Account created successfully. You can now sign in.",
         emailSent: false,
       });
     }
@@ -140,7 +157,10 @@ export const login = async (req, res) => {
       });
     }
 
-    if (!user.isEmailVerified) {
+    if (
+      !user.isEmailVerified &&
+      process.env.SKIP_EMAIL_VERIFICATION !== "true"
+    ) {
       return res.status(403).json({
         success: false,
         message: "Please verify your email before logging in",
