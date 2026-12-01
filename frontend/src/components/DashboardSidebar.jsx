@@ -1,3 +1,4 @@
+
 import "./Dashboard.css";
 
 const navigationItems = [
@@ -66,7 +67,10 @@ function DashboardSidebar({
             }`}
             onClick={() => onNavigate(item.id)}
           >
-            <span className="sidebar-nav-icon">{item.icon}</span>
+            <span className="sidebar-nav-icon">
+              {item.icon}
+            </span>
+
             <span>{item.label}</span>
           </button>
         ))}
@@ -86,6 +90,16 @@ function DashboardSidebar({
               <span className="sidebar-nav-icon">⚙</span>
               <span>Admin Panel</span>
             </button>
+
+            <button
+              className={`sidebar-nav-item ${
+                activeSection === "create-bulletin" ? "active" : ""
+              }`}
+              onClick={() => onNavigate("create-bulletin")}
+            >
+              <span className="sidebar-nav-icon">✚</span>
+              <span>Create Bulletin</span>
+            </button>
           </>
         )}
       </div>
@@ -98,6 +112,7 @@ function DashboardSidebar({
 
           <div className="sidebar-user-info">
             <h4>{user?.name || "LifeLink User"}</h4>
+
             <p>
               {user?.role === "admin"
                 ? "Administrator"
@@ -106,7 +121,10 @@ function DashboardSidebar({
           </div>
         </div>
 
-        <button className="sidebar-logout" onClick={onLogout}>
+        <button
+          className="sidebar-logout"
+          onClick={onLogout}
+        >
           <span>↪</span>
           Sign Out
         </button>

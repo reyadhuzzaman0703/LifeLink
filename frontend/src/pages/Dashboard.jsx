@@ -8,6 +8,7 @@ import BloodRequest from "./BloodRequest";
 import Profile from "./Profile";
 import DonorNotifications from "./DonorNotifications";
 import AdminDashboard from "./AdminDashboard";
+import AdminCreateBulletin from "./AdminCreateBulletin";
 import EmergencyBulletin from "../components/EmergencyBulletin";
 import "./DashboardFeed.css";
 import "../components/Dashboard.css";
@@ -300,6 +301,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     emergency: "Emergency Bulletin",
     profile: "My Profile",
     admin: "Admin Panel",
+    "create-bulletin": "Create Bulletin",
   };
 
   const filterLabels = {
@@ -326,6 +328,11 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
 
         {activeSection === "admin" && user?.role === "admin" ? (
           <AdminDashboard user={user} />
+        ) : activeSection === "create-bulletin" && user?.role === "admin" ? (
+          <AdminCreateBulletin
+            user={user}
+            onNavigate={setActiveSection}
+          />
         ) : activeSection === "blood-request" ? (
           <BloodRequest
             user={user}
